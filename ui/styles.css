@@ -356,3 +356,10 @@ a.theme-btn { text-decoration: none; }
 .check { display: block; margin: 10px 0; font-size: 0.9rem; color: var(--muted); }
 .home-phone { margin: 16px 0; }
 .browse-nav { gap: 6px; flex-wrap: nowrap; } .browse-nav .btn { flex: 1; min-width: 0; padding: 0 6px; font-size: 0.9rem; }
+
+/* Drop-downs and tick boxes share the app's look instead of the browser's square default */
+select { appearance: none; -webkit-appearance: none; font: inherit; color: var(--fg); min-height: 44px; padding: 0 36px 0 12px; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surface); background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 19px) 50%, calc(100% - 13px) 50%; background-size: 6px 6px; background-repeat: no-repeat; cursor: pointer; }
+select:disabled { opacity: 0.55; cursor: default; }
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.of-field select, .epub-nav select { min-height: 36px; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
