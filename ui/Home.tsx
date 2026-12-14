@@ -72,7 +72,7 @@ export function Home({ notFound }: { notFound: boolean }) {
       {notFound && <p className="notice narrow" role="alert">That tool does not exist.</p>}
       <p className="display">Start with a file.</p>
       <p className="sub">Merge, split, convert and tidy documents. Everything happens on this device.</p>
-      <DropZone hero accept={ALL_ACCEPT} multiple onFiles={onFiles} />
+      <DropZone hero accept={ALL_ACCEPT} multiple onFiles={onFiles} picked={dropped} nextId="for-file" />
 
       {desktop && (
         <section className="home-qm" aria-label="Quick menu">
@@ -94,7 +94,7 @@ export function Home({ notFound }: { notFound: boolean }) {
       )}
 
       {dropped.length > 0 && (
-        <section aria-label="Tools for your file" aria-live="polite">
+        <section id="for-file" aria-label="Tools for your file">
           <div className="matches-head">
             <h2>For {what} <span className="muted">({formatSize(dropped.reduce((s, f) => s + f.size, 0))})</span></h2>
             <button className="btn ghost" onClick={() => setDropped([])}>Clear</button>

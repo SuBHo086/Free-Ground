@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { allFiles, base64ToBytes, canBrowse, DOC_EXTS, lastFolder, loadMode, markFromBrowse, rememberFolder, saveMode, scanCache, setScanCache, type BrowseMode, type Doc, type Listing } from "./allfiles";
+import { allFiles, base64ToBytes, canBrowse, DOC_EXTS, DOC_TYPES, lastFolder, loadMode, markFromBrowse, rememberFolder, saveMode, scanCache, setScanCache, type BrowseMode, type Doc, type Listing } from "./allfiles";
 import { formatSize } from "./format";
 import { giveFiles } from "./handoff";
 import { extOf } from "./looks";
@@ -17,6 +17,7 @@ export default function Browse() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [query, setQuery] = useState("");
+  const [type, setType] = useState("All"); // the type tab in "All documents"
   const [mode, setMode] = useState<BrowseMode>(loadMode); // "docs" = one list of every document, "folders" = folder by folder
   const [docs, setDocs] = useState<Doc[] | null>(scanCache?.files ?? null);
   const [truncated, setTruncated] = useState(scanCache?.truncated ?? false);
@@ -64,10 +65,13 @@ export default function Browse() {
       .sort((a, b) => (a.dir !== b.dir ? (a.dir ? -1 : 1) : a.dir ? a.name.localeCompare(b.name) : b.mtime - a.mtime));
   }, [list, query]);
 
+  // Type tabs that have at least one document, with how many.
+  const tabs = useMemo(() => DOC_TYPES.map((t) => ({ ...t, n: (docs ?? []).filter((d) => t.exts.includes(extOf(d.name))).length })).filter((t) => t.n > 0), [docs]);
   const docRows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (docs ?? []).filter((d) => !q || d.name.toLowerCase().includes(q)).sort((a, b) => b.mtime - a.mtime);
-  }, [docs, query]);
+    const exts = tabs.find((t) => t.label === type)?.exts; // a tab that emptied out falls back to All
+    return (docs ?? []).filter((d) => (!q || d.name.toLowerCase().includes(q)) && (!exts || exts.includes(extOf(d.name)))).sort((a, b) => b.mtime - a.mtime);
+  }, [docs, query, type, tabs]);
 
   if (!canBrowse) return <main><p className="empty">Browsing files is only in the Android app. Here, use Choose file or drop a file.</p></main>;
   if (granted === null) return <main><p className="muted">Loading…</p></main>;
@@ -103,6 +107,12 @@ export default function Browse() {
         {switcher}
         <input className="text" type="search" placeholder="Search documents" aria-label="Search documents" value={query} onChange={(e) => setQuery(e.target.value)} />
         {error && <p className="notice narrow" role="alert">{error}</p>}
+        {docs && docs.length > 0 && (
+          <div className="chips browse-types" role="group" aria-label="Show only one type">
+            <button className="chip" aria-pressed={type === "All" || !tabs.some((t) => t.label === type)} onClick={() => setType("All")}>All <span className="chip-n">{docs.length}</span></button>
+            {tabs.map((t) => <button key={t.label} className="chip" aria-pressed={type === t.label} onClick={() => setType(t.label)}>{t.label} <span className="chip-n">{t.n}</span></button>)}
+          </div>
+        )}
         {docs === null && <p className="muted" aria-live="polite">Finding your documents…</p>}
         <ul className="browse-list">
           {docRows.map((d) => (

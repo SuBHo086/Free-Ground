@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, startTransition, useCallback, useEffect, useRef, useState } from "react";
 import type { FileOutput, OptionField, ToolMeta } from "../core/types";
 import { outputName, type NamingMode, type NamingPrefs } from "../core/naming";
 import { CancelledError, runTool, type RunHandle } from "../core/run";
@@ -198,7 +198,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
           </span>
           {o.type === "slider" && o.slider ? (
             <span className="slider">
-              <input type="range" min={o.slider.min} max={o.slider.max} step={o.slider.step} value={opts[o.id]} aria-labelledby={lid} disabled={running || (!!o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim())} onChange={(e) => set(e.target.value)} />
+              <Slider o={o} value={opts[o.id] ?? ""} labelledBy={lid} disabled={running || (!!o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim())} onCommit={set} />
               <span className="slider-ends"><span>{o.slider.minLabel}</span><span>{o.slider.maxLabel}</span></span>
               {o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim() && <span className="muted">Not used while an exact size is set.</span>}
             </span>
@@ -341,5 +341,35 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
 
       {error && <p className="error" role="alert">{error}</p>}
     </main>
+  );
+}
+
+/**
+ * A slider with a number box beside it, kept in step. The thumb follows the finger at once (its own state);
+ * the rest of the page catches up as low-priority work, so dragging stays smooth. Typed numbers are kept
+ * between the slider's ends.
+ */
+function Slider({ o, value, labelledBy, disabled, onCommit }: { o: OptionField; value: string; labelledBy: string; disabled: boolean; onCommit: (v: string) => void }) {
+  const { min, max, step } = o.slider!;
+  const [v, setV] = useState(value);
+  const [typed, setTyped] = useState<string | null>(null); // the box while the user is typing in it
+  useEffect(() => setV(value), [value]);
+  const clamp = (n: number) => String(Math.min(max, Math.max(min, Math.round(n / step) * step)));
+  const commit = (s: string) => { setV(s); startTransition(() => onCommit(s)); };
+  return (
+    <span className="slider-row">
+      <input type="range" min={min} max={max} step={step} value={v} aria-labelledby={labelledBy} disabled={disabled} onChange={(e) => commit(e.target.value)} />
+      <input
+        type="number" inputMode="numeric" className="slider-num" min={min} max={max} step={step} disabled={disabled}
+        aria-label="Exact value" value={typed ?? v}
+        onChange={(e) => {
+          setTyped(e.target.value);
+          const n = Number(e.target.value);
+          if (e.target.value.trim() !== "" && Number.isFinite(n) && n >= min && n <= max) commit(clamp(n));
+        }}
+        onBlur={() => { if (typed !== null) { const n = Number(typed); if (typed.trim() !== "" && Number.isFinite(n)) commit(clamp(n)); setTyped(null); } }}
+        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+      />
+    </span>
   );
 }

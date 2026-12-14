@@ -5,7 +5,7 @@ import { canReplaceInPlace, saveFile } from "../save";
 import { addParaAfter, build, deletePara, openDocx, paraText, saveDocx, setParaText, setSpacing, type Block, type Para, type Run } from "./docx";
 import { colName, MAX_ROWS, openXlsx, saveXlsx, setCellValue, type SheetView, type Workbook } from "./xlsx";
 import { entries, mimeOf, parseXml } from "./zipfile";
-import { clampZoom, usePinch, ZoomBar, type PinchMid } from "./zoom";
+import { clampZoom, useGestureZoom, ZoomBar } from "./zoom";
 
 // Word and Excel files drawn like Word and Excel (white pages / a cell grid), with a few simple edits.
 // Everything happens in memory on this device. Saving makes a new file; it never touches the original unless Settings says so.
@@ -239,7 +239,6 @@ function useDocZoom(pageW: number) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(0); // 0 until the screen width is known
   const [fit, setFit] = useState(1);
-  const base = useRef(0);
   useEffect(() => {
     if (!box) return;
     const ro = new ResizeObserver(([e]) => {
@@ -250,22 +249,9 @@ function useDocZoom(pageW: number) {
     ro.observe(box);
     return () => ro.disconnect();
   }, [box, pageW]);
-  const zoomAt = (next: number, mid?: PinchMid) => {
-    const old = zoom || 1;
-    if (!box) return setZoom(next);
-    const r = box.getBoundingClientRect();
-    const mx = mid ? mid.x - r.left : box.clientWidth / 2, my = mid ? mid.y - r.top : 0;
-    const cx = (box.scrollLeft + mx) / old;
-    setZoom(next);
-    requestAnimationFrame(() => {
-      box.scrollLeft = cx * next - mx;
-      if (mid) window.scrollBy(0, my * (next / old - 1));
-    });
-  };
-  usePinch(box, {
-    move: (ratio, mid) => { if (!base.current) base.current = zoom || 1; zoomAt(clampZoom(base.current * ratio), mid); },
-    end: () => { base.current = 0; },
-  });
+  const home = Math.min(1, fit);
+  useGestureZoom({ scroller: box, content: () => (box ? [...box.querySelectorAll<HTMLElement>(".dx-page")] : []), zoom: zoom || 1, setZoom, home, windowY: true });
+  const zoomAt = (next: number) => setZoom(next);
   return { zoom: zoom || 1, fit, zoomAt, setBox };
 }
 
@@ -290,20 +276,8 @@ function XlsxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   // Zoom: the sheet keeps its real column widths; pinch or the buttons scale it. "Fit width" shows every used column.
   const [xlBox, setXlBox] = useState<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
-  const pinchBase = useRef(0);
-  const zoomAt = (next: number, mid?: PinchMid) => {
-    const el = scroller.current;
-    if (!el) return setZoom(next);
-    const r = el.getBoundingClientRect();
-    const mx = mid ? mid.x - r.left : el.clientWidth / 2, my = mid ? mid.y - r.top : el.clientHeight / 2;
-    const cx = (el.scrollLeft + mx) / zoom, cy = (el.scrollTop + my) / zoom;
-    setZoom(next);
-    requestAnimationFrame(() => { el.scrollLeft = cx * next - mx; el.scrollTop = cy * next - my; });
-  };
-  usePinch(xlBox, {
-    move: (ratio, mid) => { if (!pinchBase.current) pinchBase.current = zoom; zoomAt(clampZoom(pinchBase.current * ratio), mid); },
-    end: () => { pinchBase.current = 0; },
-  });
+  useGestureZoom({ scroller: xlBox, content: () => [...(xlBox?.querySelectorAll<HTMLElement>("table.xl") ?? [])], zoom, setZoom, home: 1 });
+  const zoomAt = (next: number) => setZoom(next);
   const xlFit = () => (scroller.current?.clientWidth ?? 800) / (46 + Array.from({ length: grid?.cols ?? 0 }, (_, c) => sheet?.widths[c] ?? 64).reduce((a, b) => a + b, 0));
   const sheet: SheetView | undefined = wb.sheets[Math.min(tab, wb.sheets.length - 1)];
 

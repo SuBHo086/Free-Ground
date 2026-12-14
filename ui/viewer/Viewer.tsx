@@ -3,7 +3,7 @@ import { tools } from "../../core/registry";
 import { DropZone } from "../DropZone";
 import { formatSize } from "../format";
 import { giveFiles, useHandedFiles, usePreset } from "../handoff";
-import { usePinch } from "./zoom";
+import { useGestureZoom } from "./zoom";
 import { VIEW_EXTS } from "./kinds";
 import { EARLY_NOTICE } from "../Home";
 import { extOf, toolIcon, toolsFor } from "../looks";
@@ -162,22 +162,8 @@ export default function Viewer() {
     setSheet(null);
   };
 
-  // Pinch to zoom: while the fingers move the pages are only scaled (cheap); when they lift, pages are drawn sharp
-  // at the new size and the spot between the fingers stays under them.
-  usePinch(scroller, {
-    move: (ratio) => { if (!scroller) return; scroller.classList.add("pinching"); scroller.style.setProperty("--pz", String(Math.min(ZOOMS[ZOOMS.length - 1]! / zoom, Math.max(ZOOMS[0]! / zoom, ratio)))); },
-    end: (ratio, mid) => {
-      if (!scroller) return;
-      scroller.classList.remove("pinching");
-      scroller.style.removeProperty("--pz");
-      const next = Math.min(ZOOMS[ZOOMS.length - 1]!, Math.max(ZOOMS[0]!, Math.round(zoom * ratio * 100) / 100));
-      const r = scroller.getBoundingClientRect(), k = next / zoom;
-      const mx = mid.x - r.left, my = mid.y - r.top;
-      const left = (scroller.scrollLeft + mx) * k - mx, top = (scroller.scrollTop + my) * k - my;
-      setZoom(next);
-      requestAnimationFrame(() => requestAnimationFrame(() => { scroller.scrollLeft = left; scroller.scrollTop = top; }));
-    },
-  });
+  // Pinch, double-tap and triple-tap zoom (shared with the Word and Excel views).
+  useGestureZoom({ scroller, content: () => (scroller ? [...scroller.querySelectorAll<HTMLElement>(":scope > .pv-page")] : []), zoom, setZoom, home: 1, min: ZOOMS[0], max: ZOOMS[ZOOMS.length - 1] });
 
   const step = (dir: 1 | -1) => {
     const i = ZOOMS.findIndex((z) => z >= zoom - 0.001);

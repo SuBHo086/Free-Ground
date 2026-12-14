@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Free Ground: free, offline PDF and document tools</title>
 <meta name="description" content="Free Ground: PDF, picture, Word and Excel tools that work fully offline. No uploads, no accounts, no tracking. Download for Windows and Android.">
 <link rel="icon" href="favicon.png">
@@ -32,6 +32,8 @@ summary{cursor:pointer;font-weight:600}
 details p,details ol{margin:10px 0 2px}
 footer{max-width:760px;margin:0 auto;padding:0 20px 48px;color:var(--muted);font-size:.85rem}
 a{color:var(--accent)}
+.card .ver{margin:8px 0 0;text-align:center;font-size:.82rem}
+.card .ver:empty{display:none}
 </style>
 </head>
 <body>
@@ -44,12 +46,14 @@ a{color:var(--accent)}
   <div class="card">
     <h2>Windows</h2>
     <p>Windows 10 or 11 · about 6 MB · no admin needed</p>
-    <a class="btn" href="https://github.com/SuBHo086/Free-Ground/releases/latest/download/FreeGround-Setup.exe">Download for Windows</a>
+    <a class="btn" href="https://github.com/SuBHo086/Free-Ground/releases/latest/download/FreeGround-Setup.exe">Download for Windows<span data-version></span></a>
+    <p class="ver" data-updated></p>
   </div>
   <div class="card">
     <h2>Android</h2>
     <p>Android phones · about 7 MB · works without internet</p>
-    <a class="btn" href="https://github.com/SuBHo086/Free-Ground/releases/latest/download/FreeGround-android.apk">Download for Android</a>
+    <a class="btn" href="https://github.com/SuBHo086/Free-Ground/releases/latest/download/FreeGround-android.apk">Download for Android<span data-version></span></a>
+    <p class="ver" data-updated></p>
   </div>
 </div>
 <p class="note">Direct downloads, no sign-up. This is an early version: some tools are marked Beta and may break.</p>
@@ -76,5 +80,6 @@ a{color:var(--accent)}
 </details>
 </main>
 <footer>Designed and built by SuBHo · No cookies, no analytics, no outside requests on this page.</footer>
+<script src="release.js" defer></script>
 </body>
 </html>

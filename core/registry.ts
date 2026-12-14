@@ -31,7 +31,7 @@ const registered: ToolMeta[] = [
     options: [
       {
         id: "squeeze", label: "How much smaller", type: "slider", default: "35",
-        slider: { min: 0, max: 100, step: 5, minLabel: "Best quality", maxLabel: "Smallest" },
+        slider: { min: 0, max: 100, step: 1, minLabel: "Best quality", maxLabel: "Smallest" },
         ignoredWhenFilled: "target",
         hint: "Left: no quality loss. Middle: pictures inside get smaller, text stays. Far right: pages become pictures, so text can no longer be selected or searched.",
       },
@@ -164,7 +164,7 @@ const registered: ToolMeta[] = [
     options: [
       {
         id: "squeeze", label: "How much smaller", type: "slider", default: "35",
-        slider: { min: 0, max: 100, step: 5, minLabel: "Best quality", maxLabel: "Smallest" },
+        slider: { min: 0, max: 100, step: 1, minLabel: "Best quality", maxLabel: "Smallest" },
         ignoredWhenFilled: "target",
         hint: "Drag right for a smaller file. The size shown is the real result.",
       },

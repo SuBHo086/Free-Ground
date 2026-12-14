@@ -37,6 +37,15 @@ export const rememberFolder = (p: string) => void (lastFolder = p);
 
 // What counts as a "document" on the Browse screen: only types Free Ground can open as a document, no pictures, music, code or archives.
 export const DOC_EXTS = [".pdf", ".docx", ".xlsx", ".pptx", ".epub", ".txt", ".md", ".csv", ".json"];
+/** The type tabs in Browse ("All" is added in front). Every extension above belongs to one of them. */
+export const DOC_TYPES: { label: string; exts: string[] }[] = [
+  { label: "PDF", exts: [".pdf"] },
+  { label: "Word", exts: [".docx"] },
+  { label: "Sheets", exts: [".xlsx", ".csv"] },
+  { label: "Slides", exts: [".pptx"] },
+  { label: "Text", exts: [".txt", ".md", ".json"] },
+  { label: "eBooks", exts: [".epub"] },
+];
 
 // "By document" (a flat list of every document) or "By folder": remembered on this device.
 export type BrowseMode = "docs" | "folders";

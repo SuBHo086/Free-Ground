@@ -30,15 +30,6 @@ const useHash = () => {
   return hash;
 };
 
-// True only once the service worker has finished storing the app for offline use.
-const useOfflineReady = () => {
-  const [ready, setReady] = useState(canBrowse); // the phone app is always offline-ready
-  useEffect(() => {
-    if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.ready.then(() => setReady(true));
-  }, []);
-  return ready;
-};
-
 const Sun = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
     <circle cx="12" cy="12" r="4.5" />
@@ -96,7 +87,6 @@ export function App() {
     });
     return () => void h.then((x) => x.remove());
   }, []);
-  const offlineReady = useOfflineReady();
   const id = hash.startsWith("#/tool/") ? decodeURIComponent(hash.slice(7)) : null;
   const found = id ? getTool(id) : undefined;
   const tool = found?.hidden ? undefined : found; // a hidden tool has no page of its own
@@ -115,7 +105,6 @@ export function App() {
           <span className="top-sep" aria-hidden="true" />
           <span className="top-where">{viewing ? "Reader" : browsing ? "Browse this phone" : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : "All tools"}</span>
           <span className="top-right">
-            <span className="top-status">{offlineReady ? "Works offline" : "On this device"}</span>
             <a className="theme-btn" href="#/settings" aria-label="Settings" title="Settings"><Gear /></a>
             <ThemeButton />
           </span>
