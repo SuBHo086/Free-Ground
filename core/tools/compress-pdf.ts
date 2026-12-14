@@ -50,7 +50,7 @@ export const run: ToolRun = async (files, options, ctx) => {
     } catch (e) {
       if (!(e instanceof NoGain)) throw e;
       const hint = plan.mode === "strong" ? "" : " Drag the slider to the far right for the smallest size: pages become pictures and text can no longer be selected.";
-      return [{ name: pdfName(input.name), data: input.data, mime: "application/pdf", note: `Nothing more to shrink at this setting, so the file is returned as it was.${hint}` }];
+      return [{ name: pdfName(input.name), data: input.data, mime: "application/pdf", unchanged: true, note: `Nothing more to shrink at this setting, so the file is returned as it was.${hint}` }];
     }
   }
   return compress(input, options, ctx);

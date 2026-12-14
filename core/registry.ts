@@ -31,16 +31,16 @@ const registered: ToolMeta[] = [
     options: [
       {
         id: "squeeze", label: "How much smaller", type: "slider", default: "35",
-        slider: { min: 0, max: 100, step: 5, minLabel: "Keep everything", maxLabel: "Smallest file" },
+        slider: { min: 0, max: 100, step: 5, minLabel: "Best quality", maxLabel: "Smallest" },
         ignoredWhenFilled: "target",
-        hint: "Left: no quality loss. Middle: pictures inside shrink and text stays. Far right: every page becomes a picture, so text can no longer be selected or searched. The size below is the real result.",
+        hint: "Left: no quality loss. Middle: pictures inside get smaller, text stays. Far right: pages become pictures, so text can no longer be selected or searched.",
       },
       {
-        id: "target", label: "Or aim for an exact size (KB, optional)", type: "text", default: "", placeholder: "e.g. 200",
+        id: "target", label: "Exact size in KB (optional)", type: "text", default: "", placeholder: "200", advanced: true,
         hint: "For upload forms with a size limit. Pages become pictures to reach it. If it cannot get that small, you get the smallest version and a note.",
       },
       {
-        id: "hidden", label: "Hidden editing data", type: "select", default: "remove",
+        id: "hidden", label: "Hidden editing data", type: "select", default: "remove", advanced: true,
         choices: [{ value: "remove", label: "Remove it (smaller)" }, { value: "keep", label: "Keep it" }],
         hint: "Apps like Photoshop and Illustrator store their own editing data inside PDFs. Removing it does not change how pages look, but that app may no longer reopen the file with layers.",
       },
@@ -164,16 +164,16 @@ const registered: ToolMeta[] = [
     options: [
       {
         id: "squeeze", label: "How much smaller", type: "slider", default: "35",
-        slider: { min: 0, max: 100, step: 5, minLabel: "Best quality", maxLabel: "Smallest file" },
+        slider: { min: 0, max: 100, step: 5, minLabel: "Best quality", maxLabel: "Smallest" },
         ignoredWhenFilled: "target",
-        hint: "Drag right for a smaller file. The size below is the real result, worked out on this device.",
+        hint: "Drag right for a smaller file. The size shown is the real result.",
       },
       {
-        id: "target", label: "Or aim for an exact size (KB, optional)", type: "text", default: "", placeholder: "e.g. 200",
+        id: "target", label: "Exact size in KB (optional)", type: "text", default: "", placeholder: "200", advanced: true,
         hint: "For upload forms with a size limit. If it cannot get that small, you get the smallest version and a note.",
       },
       {
-        id: "longest", label: "Longest side", type: "select", default: "",
+        id: "longest", label: "Longest side", type: "select", default: "", advanced: true,
         choices: [
           { value: "", label: "Keep the original size" },
           { value: "3000", label: "3000 px" },
@@ -185,7 +185,7 @@ const registered: ToolMeta[] = [
         hint: "Smaller pixels make a much smaller file. Pictures are never enlarged.",
       },
       {
-        id: "to", label: "Save as", type: "select", default: "jpg",
+        id: "to", label: "Save as", type: "select", default: "jpg", advanced: true,
         choices: [{ value: "jpg", label: "JPG: works everywhere" }, { value: "webp", label: "WebP: smaller, for websites" }],
         hint: "See-through parts become white in JPG. Camera and location details are not copied.",
       },

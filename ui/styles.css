@@ -410,3 +410,25 @@ html.ring-mode #root { display: grid; place-items: center; min-height: 100vh; }
 .pie-hint { font-size: 0.72rem; color: var(--muted); -webkit-line-clamp: 3; }
 .pie-tool { font-weight: 700; color: var(--fg); font-size: 0.92rem; -webkit-line-clamp: 2; }
 .pie-back { font-weight: 700; color: var(--accent); font-size: 1rem; }
+
+/* Tool screen, less text: (i) opens an option's explanation; rare options wait under "More options" */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tool-head .tag { align-self: center; }
+.opt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.info { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.info:hover, .info[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.opt .opt-hint { background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; color: var(--fg); }
+.more-opts { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.more-opts > summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 8px 0; list-style: none; }
+.more-opts > summary::-webkit-details-marker { display: none; }
+.more-opts > summary::before { content: "▸ "; }
+.more-opts[open] > summary::before { content: "▾ "; }
+.preview-note { font-size: 0.85rem; }
+
+/* "Already as small as it gets" */
+.already { text-align: center; }
+.already h2 { margin: 12px 0 4px; }
+.already-badge { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: color-mix(in srgb, #2f9e62 16%, transparent); color: #2f9e62; }
+.already-offer { text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 18px 0 8px; }
+.already-offer p { margin: 0 0 6px; }
+.already-offer .btn { width: 100%; margin-top: 6px; }

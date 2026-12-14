@@ -14,6 +14,8 @@ export interface FileOutput {
   mime: string;
   /** Something the user should know about this result (shown next to it), e.g. "could not reach 200 KB". */
   note?: string;
+  /** The tool could not improve this file and gives it back exactly as it was (e.g. a PDF that is already as small as it gets). */
+  unchanged?: boolean;
 }
 
 export interface ToolContext {
@@ -35,6 +37,8 @@ export interface OptionField {
   slider?: { min: number; max: number; step: number; minLabel: string; maxLabel: string };
   /** Slider only: ignore (and grey out) the slider while the field with this id has text in it. */
   ignoredWhenFilled?: string;
+  /** Rarely needed: shown under "More options", closed by default. */
+  advanced?: boolean;
   /** Show this field only while another field has one of these values (e.g. quality only for level "smart"). */
   showIf?: { id: string; values: string[] };
 }

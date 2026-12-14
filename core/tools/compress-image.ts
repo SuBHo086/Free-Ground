@@ -69,9 +69,11 @@ export const run: ToolRun = async (files, options, ctx) => {
         return drawOnWhite(w, h, (g) => g.drawImage(bmp, 0, 0, w, h), fmt === "jpg");
       };
       let data: Uint8Array;
+      let same = false;
       const unchanged = sniff(f.data) === fmt && fitScale === 1;
       if (targetKB && unchanged && f.data.length <= targetKB * 1024) {
         data = f.data; // already under the limit: nothing to do
+        same = true;
         notes.push(`"${f.name}" is already under ${targetKB} KB, so it is returned unchanged.`);
       } else if (targetKB) {
         const fit = await fitToSize(async (q, s) => saveCanvas(draw(s), fmt, q), targetKB * 1024);
@@ -85,9 +87,10 @@ export const run: ToolRun = async (files, options, ctx) => {
       if (!targetKB && fitScale === 1 && data.length >= f.data.length) {
         data = f.data;
         ext = sniff(f.data) ?? fmt; // keep the original file and its type, even a small PNG
+        same = true;
         notes.push(`"${f.name}" was already small, so it is returned unchanged.`);
       }
-      out.push({ name: uniqueName(f.name, ext, used), data, mime: ext === "jpg" ? "image/jpeg" : ext === "png" ? "image/png" : "image/webp" });
+      out.push({ name: uniqueName(f.name, ext, used), data, mime: ext === "jpg" ? "image/jpeg" : ext === "png" ? "image/png" : "image/webp", unchanged: same || undefined });
     } finally {
       bmp.close();
     }

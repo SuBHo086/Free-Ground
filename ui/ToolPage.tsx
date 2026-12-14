@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { FileOutput, ToolMeta } from "../core/types";
+import type { FileOutput, OptionField, ToolMeta } from "../core/types";
 import { outputName, type NamingMode, type NamingPrefs } from "../core/naming";
 import { CancelledError, runTool, type RunHandle } from "../core/run";
 import { DropZone } from "./DropZone";
@@ -11,6 +11,9 @@ import { formatSize } from "./format";
 import { loadNaming, saveNaming } from "./prefs";
 import { canReplaceInPlace, saveFile } from "./save";
 import { Icon } from "./icons";
+
+/** The first sentence of a description: the one line shown under the tool's name. */
+const firstSentence = (d: string) => d.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? d;
 
 export function ToolPage({ tool }: { tool: ToolMeta }) {
   // Files handed over from the home screen or the reader (only the ones this tool accepts).
@@ -28,6 +31,8 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
   const preset = usePreset(); // settings picked in the quick menu (Windows app), if any
   const [opts, setOpts] = useState<Record<string, string>>(() => ({ ...Object.fromEntries((tool.options ?? []).map((o) => [o.id, o.default])), ...preset.opts }));
   const handle = useRef<RunHandle | null>(null);
+  const [hintOpen, setHintOpen] = useState(""); // which option's (i) explanation is open
+  const [rerun, setRerun] = useState(false); // "Make it smallest": run again once the new setting is in place
 
   const replaceOk = canReplaceInPlace();
   // A remembered "replace" choice quietly falls back to suffix where the browser cannot do it.
@@ -118,6 +123,13 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!rerun) return;
+    setRerun(false);
+    void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rerun]);
+
   const changeNaming = (p: NamingPrefs) => {
     setNaming(p);
     saveNaming(p);
@@ -157,14 +169,58 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
         const pct = inSize ? Math.round((out / inSize) * 100) : 100;
         return (
           <>
-            <p className="preview-size">{formatSize(inSize)} → <strong>{formatSize(out)}</strong> <span className="muted">({pct < 1 ? "under 1" : pct}% of the original)</span></p>
-            {preview.outs.filter((r) => r.note).map((r, i) => <p key={i} className="notice" role="note">{r.note}</p>)}
+            {preview.outs.every((r) => r.unchanged)
+              ? <p className="preview-size">Already as small as it gets at this setting.</p>
+              : <p className="preview-size">{formatSize(inSize)} → <strong>{formatSize(out)}</strong> <span className="muted">· {pct < 1 ? "under 1" : pct}%</span></p>}
+            {preview.outs.filter((r) => r.note && !r.unchanged).map((r, i) => <p key={i} className="muted preview-note">{r.note}</p>)}
           </>
         );
       })()}
       {preview.state === "error" && <p className="error">{preview.msg}</p>}
     </div>
   );
+  // Options: the everyday ones show; rare ones wait under "More options". Each hint opens from its (i) button.
+  const visible = (tool.options ?? []).filter((o) => !o.showIf || o.showIf.values.includes(opts[o.showIf.id] ?? ""));
+  const basicOpts = visible.filter((o) => !o.advanced), moreOpts = visible.filter((o) => o.advanced);
+  const field = (o: OptionField) => {
+    const set = (v: string) => setOpts({ ...opts, [o.id]: v });
+    const lid = `opt-${o.id}`;
+    return (
+      <Fragment key={o.id}>
+        <div className="opt">
+          <span className="opt-head">
+            <span id={lid}>{o.label}</span>
+            {o.hint && (
+              <button type="button" className="info" aria-label={`About ${o.label}`} aria-expanded={hintOpen === o.id} onClick={() => setHintOpen(hintOpen === o.id ? "" : o.id)}>
+                <Icon name="info" size={17} />
+              </button>
+            )}
+          </span>
+          {o.type === "slider" && o.slider ? (
+            <span className="slider">
+              <input type="range" min={o.slider.min} max={o.slider.max} step={o.slider.step} value={opts[o.id]} aria-labelledby={lid} disabled={running || (!!o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim())} onChange={(e) => set(e.target.value)} />
+              <span className="slider-ends"><span>{o.slider.minLabel}</span><span>{o.slider.maxLabel}</span></span>
+              {o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim() && <span className="muted">Not used while an exact size is set.</span>}
+            </span>
+          ) : o.type === "select" ? (
+            <select className="text" value={opts[o.id]} aria-labelledby={lid} disabled={running} onChange={(e) => set(e.target.value)}>
+              {o.choices?.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          ) : (
+            <input className="text" value={opts[o.id]} placeholder={o.placeholder} aria-labelledby={lid} disabled={running} onChange={(e) => set(e.target.value)} />
+          )}
+          {o.hint && hintOpen === o.id && <span className="muted opt-hint">{o.hint}</span>}
+        </div>
+        {o.type === "slider" && previewBox}
+      </Fragment>
+    );
+  };
+
+  // "Already as small as it gets": every file came back exactly as it was.
+  const squeezeOpt = tool.options?.find((o) => o.id === "squeeze" && o.slider);
+  const canGoSmaller = !!squeezeOpt && Number(opts.squeeze) < squeezeOpt.slider!.max && !opts.target?.trim();
+  const makeSmallest = () => { setOpts({ ...opts, squeeze: String(squeezeOpt!.slider!.max) }); setRerun(true); };
+
   const modes: [NamingMode, string, boolean][] = [
     ["suffix", "Keep the original and add a suffix", true],
     ["replace", replaceOk ? "Replace the original" : "Replace the original (needs Chrome, Edge or the desktop app)", replaceOk],
@@ -177,11 +233,9 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       <div className="tool-head">
         <span className="ticon" aria-hidden="true"><Icon name={toolIcon(tool)} /></span>
         <h1>{tool.name}</h1>
+        {tool.status !== "stable" && <span className={`tag tag-${tool.status}`} title={EARLY_NOTICE}>{tool.status}<span className="sr-only">: {EARLY_NOTICE}</span></span>}
       </div>
-      <p className="lead">{tool.description}</p>
-      {tool.status !== "stable" && (
-        <p className="notice" role="note"><span className={`tag tag-${tool.status}`}>{tool.status}</span> {EARLY_NOTICE}</p>
-      )}
+      <p className="lead">{firstSentence(tool.description)}</p>
 
       {!results && (
         <>
@@ -204,28 +258,13 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
           )}
           {tool.options && (
             <div className="panel">
-          {tool.options.filter((o) => !o.showIf || o.showIf.values.includes(opts[o.showIf.id] ?? "")).map((o) => (
-            <Fragment key={o.id}>
-            <label className="opt">
-              {o.label}
-              {o.type === "slider" && o.slider ? (
-                <span className="slider">
-                  <input type="range" min={o.slider.min} max={o.slider.max} step={o.slider.step} value={opts[o.id]} disabled={running || (!!o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim())} aria-label={o.label} onChange={(e) => setOpts({ ...opts, [o.id]: e.target.value })} />
-                  <span className="slider-ends"><span>{o.slider.minLabel}</span><span>{o.slider.maxLabel}</span></span>
-                  {o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim() && <span className="muted">Not used while an exact size is typed below.</span>}
-                </span>
-              ) : o.type === "select" ? (
-                <select className="text" value={opts[o.id]} disabled={running} onChange={(e) => setOpts({ ...opts, [o.id]: e.target.value })}>
-                  {o.choices?.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                </select>
-              ) : (
-                <input className="text" value={opts[o.id]} placeholder={o.placeholder} disabled={running} onChange={(e) => setOpts({ ...opts, [o.id]: e.target.value })} />
+              {basicOpts.map(field)}
+              {moreOpts.length > 0 && (
+                <details className="more-opts">
+                  <summary>More options</summary>
+                  {moreOpts.map(field)}
+                </details>
               )}
-              {o.hint && <span className="muted">{o.hint}</span>}
-            </label>
-            {o.type === "slider" && previewBox}
-            </Fragment>
-          ))}
             </div>
           )}
           {running ? (
@@ -244,7 +283,23 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
         </>
       )}
 
-      {results && (
+      {results && results.every((r) => r.unchanged) && (
+        <section className="result result-card already" aria-label="Result">
+          <span className="already-badge" aria-hidden="true"><Icon name="check" size={28} /></span>
+          <h2>Already as small as it gets</h2>
+          <p className="muted">{files.length === 1 ? files[0]!.name : `These ${files.length} files`} {files.length === 1 ? "is" : "are"} {formatSize(inSize)} and fully optimized. Nothing was changed.</p>
+          {canGoSmaller && (
+            <div className="already-offer">
+              <p><strong>Want it smaller anyway?</strong></p>
+              <p className="muted">{tool.id === "compress-pdf" ? "Turn pages into pictures. Text can't be selected or searched afterwards." : "Lower quality and fewer pixels."}</p>
+              <button className="btn primary" onClick={makeSmallest}>Make it smallest</button>
+            </div>
+          )}
+          <button className="btn ghost" onClick={() => { setResults(null); setFiles([]); setSaveMsg(""); }}>Keep my file as it is</button>
+        </section>
+      )}
+
+      {results && !results.every((r) => r.unchanged) && (
         <section className="result result-card" aria-label="Result">
           <h2 className="done">Ready to save</h2>
           {results.map((o, i) => (
