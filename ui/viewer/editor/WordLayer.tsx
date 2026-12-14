@@ -104,7 +104,7 @@ function WordEditBox({ editor, words, geo }: { editor: Editor; words: Word[]; ge
       const [x0, y0, x1, y1] = unionBox(sel);
       const id = editor.add({
         t: "replace", page: e.page, x: x0, y: y0, w: x1 - x0, h: y1 - y0, base: first.base, text: e.text, original,
-        size: first.size, color: first.color, bg: "#ffffff", font: matchFont(first.font, first), bold: first.bold, italic: first.italic,
+        size: first.size, color: first.color, bg: first.bg, pic: sel.some((w) => w.pic), font: matchFont(first.font, first), bold: first.bold, italic: first.italic,
       });
       editor.select(id);
     }

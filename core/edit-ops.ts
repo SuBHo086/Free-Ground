@@ -17,7 +17,7 @@ export type HighlightMark = Box & { t: "highlight"; h: number; color: string };
  * Words changed in place: the old words' box (x, y, w, h) is cleared and the new text is written on the old baseline
  * ("base", from the top) in the closest font. "bg" is the paper colour used to clear it.
  */
-export type ReplaceMark = Box & { t: "replace"; h: number; base: number; text: string; original: string; size: number; color: string; bg: string; font: FontFamily; bold?: boolean; italic?: boolean };
+export type ReplaceMark = Box & { t: "replace"; h: number; base: number; text: string; original: string; size: number; color: string; bg: string; pic?: boolean; font: FontFamily; bold?: boolean; italic?: boolean };
 export type Mark = TextMark | CoverMark | HighlightMark | ReplaceMark;
 
 /** Space between lines of a text box, as a multiple of the font size. The editor preview uses the same number. */
@@ -39,6 +39,7 @@ export function validateMarks(raw: unknown, pageCount: number): Mark[] {
       if (typeof m.text !== "string" || m.text.length > 5000 || typeof m.original !== "string") throw bad("text is too long");
       if (!num(m.size, 1, 300) || !num(m.h, 0.1, 20000) || !num(m.base, -20000, 20000)) throw bad("text size");
       if (typeof m.bg !== "string" || !/^#[0-9a-f]{6}$/i.test(m.bg)) throw bad("colour");
+      if (m.pic !== undefined && typeof m.pic !== "boolean") throw bad("picture flag");
       if (typeof m.font !== "string" || !fontInfo(m.font)) throw bad("font");
     } else if (m.t === "text") {
       if (typeof m.text !== "string" || m.text.length > 5000) throw bad("text is too long");

@@ -6,7 +6,8 @@ import type { ToolRun } from "../types";
 import { checkLatin, loadPdf, pdfName, visualFrame } from "../pdfutil";
 
 // Draws the editor's marks (text boxes, cover patches, highlights) ON TOP of the pages and saves a new PDF.
-// The page's own text and pictures are never changed or removed. (A cover hides what is under it from view only.)
+// A cover hides what is under it from view only. Changed words ("replace") are different: MuPDF first takes the old
+// words out of the file for good, then the new words are drawn in their place.
 
 const FONT: Record<string, [StandardFonts, StandardFonts, StandardFonts, StandardFonts]> = {
   helvetica: [StandardFonts.Helvetica, StandardFonts.HelveticaBold, StandardFonts.HelveticaOblique, StandardFonts.HelveticaBoldOblique],
@@ -28,9 +29,14 @@ const fontIndex = (m: { bold?: boolean; italic?: boolean }) => (m.bold && m.ital
 
 export const run: ToolRun = async (files, options, ctx) => {
   const input = files[0]!;
-  const doc = await loadPdf(input);
+  let doc = await loadPdf(input);
+  const marks = validateMarks((options as { marks?: unknown } | null)?.marks, doc.getPageCount());
+  const changed = marks.filter((m) => m.t === "replace");
+  if (changed.length) {
+    const { removeText } = await import("../mupdf"); // the heavy engine, only when words were changed
+    doc = await loadPdf({ ...input, data: await removeText(input.data, changed) });
+  }
   const pages = doc.getPages();
-  const marks = validateMarks((options as { marks?: unknown } | null)?.marks, pages.length);
 
   const fonts = new Map<string, { font: PDFFont; baseline: number }>();
   let fontkitReady = false;
@@ -63,9 +69,11 @@ export const run: ToolRun = async (files, options, ctx) => {
     const f = visualFrame(page);
     const turn = degrees(f.rotate);
     if (m.t === "replace") {
-      // shortcut: the old words are painted over, not yet taken out of the file; step 3 of word editing removes them.
-      const p = f.at(m.x, f.height - (m.y + m.h));
-      page.drawRectangle({ x: p.x, y: p.y, width: m.w, height: m.h, color: colorOf(m.bg), rotate: turn, borderWidth: 0 });
+      if (m.pic) {
+        // On a scan the old letters are pixels of the picture: paint over them with the paper colour around them.
+        const p = f.at(m.x, f.height - (m.y + m.h));
+        page.drawRectangle({ x: p.x, y: p.y, width: m.w, height: m.h, color: colorOf(m.bg), rotate: turn, borderWidth: 0 });
+      }
       if (m.text.trim()) {
         anyText = true;
         const { font } = await fontFor(m);

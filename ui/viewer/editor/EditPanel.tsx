@@ -72,7 +72,7 @@ export function EditPanel({ editor }: { editor: Editor }) {
     <>
       <h2 className="pv-h">Edit this PDF</h2>
       <p className="muted pv-details">{n === 0 ? "No changes yet." : `${n} change${n === 1 ? "" : "s"}${editor.dirty ? ", not saved" : ", saved"}.`}</p>
-      <p className="muted pv-details">Your original text and pictures are never changed: edits are drawn on top, and Save makes a new file.</p>
+      <p className="muted pv-details">Save makes a new file; your original stays as it was. Changed words are taken out of the new file for good; other edits are drawn on top.</p>
 
       {!m && <p className="muted pv-details">Pick a tool above, then click or drag on a page. To change something, use Select and click it.</p>}
 

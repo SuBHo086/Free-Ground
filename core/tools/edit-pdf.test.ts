@@ -1,6 +1,7 @@
 import { degrees, PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { validateMarks, wrapText, type Mark } from "../edit-ops";
+import { loadMupdf, pageWords } from "../mupdf";
 import { run } from "./edit-pdf";
 
 const char = (s: string) => s.length; // every letter 1 wide
@@ -84,6 +85,22 @@ describe("edit-pdf", () => {
     expect(back.getPageCount()).toBe(2);
     await expect(call(await samplePdf(), [{ ...rep, bg: "white" }])).rejects.toThrow(/colour/);
     await expect(call(await samplePdf(), [{ ...rep, text: "₹ 500" }])).rejects.toThrow(/English letters/);
+  });
+  it("a changed word is gone from the saved file, not just hidden, and the new word is there", async () => {
+    const mupdf = await loadMupdf();
+    const read = (bytes: Uint8Array) => {
+      const doc = mupdf.Document.openDocument(bytes, "application/pdf");
+      const page = doc.loadPage(0);
+      try { return pageWords(page); } finally { page.destroy(); doc.destroy(); }
+    };
+    const d = await PDFDocument.create();
+    d.addPage([400, 300]).drawText("Dear Sample Team", { x: 50, y: 250, size: 12 });
+    const src = await d.save();
+    const w = read(src)[1]!;
+    const rep: Mark = { t: "replace", page: 1, x: w.box[0], y: w.box[1], w: w.box[2] - w.box[0], h: w.box[3] - w.box[1], base: w.base, text: "Delhi", original: "Sample", size: 12, color: "#000000", bg: w.bg, font: "helvetica" };
+    const words = read((await call(src, [rep]))[0]!.data).map((x) => x.text);
+    expect(words).not.toContain("Sample");
+    expect(words).toEqual(expect.arrayContaining(["Dear", "Delhi", "Team"]));
   });
   it("refuses letters the built-in fonts cannot draw, with a plain message", async () => {
     const hindi: Mark = { t: "text", page: 1, x: 10, y: 10, w: 100, text: "नमस्ते", size: 12, color: "#000000", font: "helvetica" };
