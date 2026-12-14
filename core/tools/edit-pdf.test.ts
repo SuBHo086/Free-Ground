@@ -1,0 +1,90 @@
+import { degrees, PDFDocument } from "@cantoo/pdf-lib";
+import { describe, expect, it } from "vitest";
+import { validateMarks, wrapText, type Mark } from "../edit-ops";
+import { run } from "./edit-pdf";
+
+const char = (s: string) => s.length; // every letter 1 wide
+const call = (data: Uint8Array, marks: unknown) => run([{ name: "in.pdf", data }], { marks }, {});
+
+async function samplePdf() {
+  const d = await PDFDocument.create({ updateMetadata: false });
+  d.setTitle("Keep my title");
+  d.setAuthor("Me");
+  d.addPage([400, 600]).drawText("Original words", { x: 40, y: 500, size: 14 });
+  const turned = d.addPage([400, 600]);
+  turned.setRotation(degrees(90));
+  turned.drawText("Turned page", { x: 40, y: 500, size: 14 });
+  return d.save();
+}
+
+describe("wrapText", () => {
+  it("wraps at spaces and keeps the person's own line breaks", () => {
+    expect(wrapText("aa bb cc dd", 5, char)).toEqual(["aa bb", "cc dd"]);
+    expect(wrapText("one\ntwo three", 20, char)).toEqual(["one", "two three"]);
+    expect(wrapText("", 10, char)).toEqual([""]);
+  });
+  it("cuts a word that is wider than the box", () => {
+    expect(wrapText("abcdefghij", 4, char)).toEqual(["abcd", "efgh", "ij"]);
+  });
+  it("does not loop forever on a box narrower than one letter", () => {
+    expect(wrapText("abc", 0.5, char).join("")).toBe("abc");
+  });
+});
+
+describe("validateMarks", () => {
+  const ok: Mark = { t: "cover", page: 1, x: 10, y: 10, w: 50, h: 20, color: "#ffffff" };
+  it("accepts good marks and refuses nothing-to-do", () => {
+    expect(validateMarks([ok], 2)).toHaveLength(1);
+    expect(() => validateMarks([], 2)).toThrow(/Nothing to change/);
+    expect(() => validateMarks(undefined, 2)).toThrow(/Nothing to change/);
+  });
+  it("refuses bad pages, colours, sizes and numbers", () => {
+    expect(() => validateMarks([{ ...ok, page: 3 }], 2)).toThrow(/page number/);
+    expect(() => validateMarks([{ ...ok, color: "red" }], 2)).toThrow(/colour/);
+    expect(() => validateMarks([{ ...ok, w: NaN }], 2)).toThrow(/position/);
+    expect(() => validateMarks([{ ...ok, h: -1 }], 2)).toThrow(/height/);
+    expect(() => validateMarks([{ t: "text", page: 1, x: 0, y: 0, w: 10, color: "#000000", text: "x", size: 1, font: "helvetica" }], 2)).toThrow(/size/);
+    expect(() => validateMarks([{ t: "text", page: 1, x: 0, y: 0, w: 10, color: "#000000", text: "x", size: 12, font: "comic" }], 2)).toThrow(/font/);
+    expect(() => validateMarks(["nope"], 2)).toThrow(/not a change/);
+  });
+});
+
+describe("edit-pdf", () => {
+  const marks: Mark[] = [
+    { t: "cover", page: 1, x: 36, y: 70, w: 120, h: 24, color: "#ffffff" },
+    { t: "text", page: 1, x: 36, y: 72, w: 200, text: "New words here", size: 14, color: "#c0392b", font: "times", bold: true },
+    { t: "highlight", page: 2, x: 30, y: 30, w: 100, h: 20, color: "#ffeb3b" },
+    { t: "text", page: 2, x: 30, y: 60, w: 150, text: "On the turned page", size: 12, color: "#000000", font: "courier", italic: true },
+  ];
+  it("keeps the pages, the title and the author, and adds nothing of ours", async () => {
+    const src = await samplePdf();
+    const [out] = await call(src, marks);
+    const d = await PDFDocument.load(out!.data, { updateMetadata: false });
+    expect(d.getPageCount()).toBe(2);
+    expect(d.getTitle()).toBe("Keep my title");
+    expect(d.getAuthor()).toBe("Me");
+    expect(Buffer.from(out!.data).toString("latin1")).not.toMatch(/FreeGround|Free Ground/);
+    expect(out!.data.length).toBeGreaterThan(src.length);
+  });
+  it("works with every font style on a turned page", async () => {
+    const styles = ["helvetica", "times", "courier"].flatMap((font) =>
+      [{}, { bold: true }, { italic: true }, { bold: true, italic: true }].map((s) => ({ t: "text" as const, page: 2, x: 10, y: 10, w: 200, text: "Style test", size: 12, color: "#112233", font: font as "times", ...s })));
+    const [out] = await call(await samplePdf(), styles);
+    expect((await PDFDocument.load(out!.data)).getPageCount()).toBe(2);
+  });
+  it("says standard fonts are used, only when text was added", async () => {
+    const src = await samplePdf();
+    expect((await call(src, marks))[0]!.note).toMatch(/standard fonts/);
+    expect((await call(src, [marks[0]!]))[0]!.note).toBeUndefined();
+  });
+  it("refuses letters the built-in fonts cannot draw, with a plain message", async () => {
+    const hindi: Mark = { t: "text", page: 1, x: 10, y: 10, w: 100, text: "नमस्ते", size: 12, color: "#000000", font: "helvetica" };
+    await expect(call(await samplePdf(), [hindi])).rejects.toThrow(/English letters/);
+    const rupee: Mark = { ...hindi, text: "Total ₹500" };
+    await expect(call(await samplePdf(), [rupee])).rejects.toThrow(/English letters/);
+  });
+  it("an empty text box is skipped, not an error", async () => {
+    const empty: Mark = { t: "text", page: 1, x: 10, y: 10, w: 100, text: "  ", size: 12, color: "#000000", font: "helvetica" };
+    expect((await call(await samplePdf(), [empty, marks[0]!]))[0]!.data.length).toBeGreaterThan(0);
+  });
+});

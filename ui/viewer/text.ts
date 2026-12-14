@@ -1,0 +1,43 @@
+/** Turn file bytes into text. UTF-8 (with or without a BOM) and UTF-16 are read properly; old Windows files fall back to Windows-1252. */
+export function decodeText(d: Uint8Array): string {
+  if (d[0] === 0xff && d[1] === 0xfe) return new TextDecoder("utf-16le").decode(d.subarray(2));
+  if (d[0] === 0xfe && d[1] === 0xff) return new TextDecoder("utf-16be").decode(d.subarray(2));
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(d);
+  } catch {
+    return new TextDecoder("windows-1252").decode(d);
+  }
+}
+
+/** Split CSV/TSV text into rows. Handles "quoted, fields", "" for a quote, and line breaks inside quotes. */
+export function parseCsv(text: string, delim: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  const t = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]!;
+    if (quoted) {
+      if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+      else cell += c;
+    } else if (c === '"' && cell === "") quoted = true;
+    else if (c === delim) { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && t[i + 1] === "\n") i++;
+      row.push(cell); cell = "";
+      rows.push(row); row = [];
+    } else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+/** Comma, semicolon (common in India/Europe Excel exports) or tab: whichever the first line uses most. */
+export function guessDelimiter(text: string, name: string): string {
+  if (/\.tsv$/i.test(name)) return "\t";
+  const first = text.split(/\r?\n/, 1)[0] ?? "";
+  const count = (ch: string) => first.split(ch).length - 1;
+  const best = [",", ";", "\t"].map((d) => [d, count(d)] as const).sort((a, b) => b[1] - a[1])[0]!;
+  return best[1] > 0 ? best[0] : ",";
+}

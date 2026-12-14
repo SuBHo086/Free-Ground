@@ -1,0 +1,15 @@
+node_modules/
+dist/
+# private or large test material, never publish
+test-files/
+spikes/**/node_modules/
+spikes/**/*.pdf
+spikes/**/*.png
+spikes/**/*.log
+spikes/**/*.err
+
+.playwright-mcp/
+
+.claude/settings.local.json
+*.local
+.env*

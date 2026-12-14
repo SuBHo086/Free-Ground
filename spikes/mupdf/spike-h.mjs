@@ -1,0 +1,10 @@
+import * as mupdf from "mupdf";
+import fs from "node:fs";
+const t = (p, pg = 0) => { const d = mupdf.Document.openDocument(fs.readFileSync(p), "application/pdf"); return d.loadPage(pg).toStructuredText("").asText().replace(/\s+/g, " ").trim(); };
+console.log("08_hindi.pdf:", t("../../test-files/pdf/08_hindi.pdf").slice(0, 120));
+console.log("08_hindi_english.pdf:", t("../../test-files/pdf/08_hindi_english.pdf").slice(0, 120));
+console.log("statesman p1:", t("../../test-files/real/newspaper_dainik_statesman.pdf", 0).slice(0, 160));
+console.log("statesman p3:", t("../../test-files/real/newspaper_dainik_statesman.pdf", 2).slice(0, 160));
+console.log("jagran p1 (image-only):", JSON.stringify(t("../../test-files/real/hindi_newspaper_dainik_jagran.pdf", 0).slice(0, 80)));
+console.log("adobe scan p1:", JSON.stringify(t("../../test-files/real/real_scan_adobe_scan.pdf", 0).slice(0, 80)));
+console.log("invoice p1 (picture):", JSON.stringify(t("../../test-files/real/invoice_sample.pdf", 0).slice(0, 80)));
