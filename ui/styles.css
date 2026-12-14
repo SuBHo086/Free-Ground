@@ -432,3 +432,8 @@ html.ring-mode #root { display: grid; place-items: center; min-height: 100vh; }
 .already-offer { text-align: left; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 18px 0 8px; }
 .already-offer p { margin: 0 0 6px; }
 .already-offer .btn { width: 100%; margin-top: 6px; }
+
+/* Thin phones: the main action spans the width like the boxes above it */
+@media (max-width: 480px) {
+  main.narrow .btn.primary.big { width: 100%; }
+}
