@@ -14,6 +14,7 @@ import { Markdown } from "./markdown";
 import { EDITABLE, KIND_LABEL, kindOf, VIEW_EXTS, type Kind } from "./kinds";
 import { decodeText, guessDelimiter, parseCsv } from "./text";
 import { jsonNode, Tree, xmlNode, type TreeNode } from "./tree";
+import { Icon } from "../icons";
 
 type Parsed = { tree: TreeNode } | { error: string };
 
@@ -221,7 +222,7 @@ export default function FileView() {
     return (
       <main className="narrow">
         <a href="#/" className="back">← All tools</a>
-        <div className="tool-head"><span className="ticon" aria-hidden="true">▤</span><h1>Open & read a file</h1></div>
+        <div className="tool-head"><span className="ticon" aria-hidden="true"><Icon name="read" /></span><h1>Open & read a file</h1></div>
         <p className="lead">PDF, text, Markdown, tables (CSV), JSON, XML, web pages, code, pictures, audio, video and ZIP. The file stays on this device.</p>
         <p className="notice" role="note"><span className="tag tag-beta">beta</span> {EARLY_NOTICE}</p>
         <DropZone accept={VIEW_EXTS} multiple={false} onFiles={(f) => f[0] && setFile(f[0])} />
@@ -265,7 +266,7 @@ export default function FileView() {
           <div className="rows">
             {related.map((t) => (
               <a key={t.id} className="rowlink" href={`#/tool/${encodeURIComponent(t.id)}`} onClick={() => giveFiles([file])}>
-                <span className="ticon" aria-hidden="true">{toolIcon(t)}</span>
+                <span className="ticon" aria-hidden="true"><Icon name={toolIcon(t)} /></span>
                 <span><span className="card-title">{t.name}</span><span className="card-desc">{t.description}</span></span>
                 <span className="chev" aria-hidden="true">›</span>
               </a>

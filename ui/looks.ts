@@ -1,29 +1,30 @@
 import type { ToolMeta } from "../core/types";
 
-// UI-only details kept out of the core registry. Symbols are plain Unicode (no icon font to download).
+// UI-only details kept out of the core registry.
 const ICONS: Record<string, string> = {
-  "merge-pdf": "⊞",
-  "compress-pdf": "↘",
-  "split-pdf": "◫",
-  "extract-pages": "⇱",
-  "delete-pages": "⊟",
-  "rotate-pdf": "↻",
-  "reverse-pdf": "⇅",
-  "images-to-pdf": "▣",
-  "convert-image": "⇄",
-  "remove-exif": "⊘",
-  "pdf-to-images": "▧",
-  "pdf-to-text": "≡",
-  "compress-image": "⇲",
-  "edit-image": "⛶",
-  "strip-metadata": "◌",
-  "page-numbers": "#",
-  "watermark-pdf": "◈",
-  "add-blank-pages": "□",
-  "pages-per-sheet": "▦",
-  "page-size": "⤢",
+  "merge-pdf": "merge",
+  "compress-pdf": "compress",
+  "split-pdf": "split",
+  "extract-pages": "extract",
+  "delete-pages": "remove",
+  "rotate-pdf": "rotate",
+  "reverse-pdf": "reverse",
+  "images-to-pdf": "image",
+  "convert-image": "convert",
+  "remove-exif": "hidden",
+  "pdf-to-images": "images",
+  "pdf-to-text": "text",
+  "compress-image": "shrink",
+  "edit-image": "crop",
+  "strip-metadata": "eraser",
+  "page-numbers": "hash",
+  "watermark-pdf": "drop",
+  "add-blank-pages": "addpage",
+  "pages-per-sheet": "grid",
+  "page-size": "resize"
 };
-export const toolIcon = (t: ToolMeta) => ICONS[t.id] ?? "▤";
+/** Name of the tool's line icon in ui/icons.tsx. */
+export const toolIcon = (t: ToolMeta) => ICONS[t.id] ?? "file";
 
 const IMAGE_EXT = [".jpg", ".jpeg", ".png", ".webp", ".heic", ".gif", ".svg"];
 

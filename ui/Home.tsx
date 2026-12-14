@@ -7,6 +7,7 @@ import { giveFiles } from "./handoff";
 import { categoryOf, extOf, toolIcon, toolsFor } from "./looks";
 import { VIEW_EXTS } from "./viewer/kinds";
 import { canBrowse } from "./allfiles";
+import { Icon } from "./icons";
 
 // The reader is not a file-to-file tool, so it is not in the registry; this card only shows it on the home grid.
 const READER: ToolMeta = {
@@ -24,7 +25,7 @@ const Tag = ({ tool }: { tool: ToolMeta }) => (tool.status !== "stable" ? <span 
 export function ToolCard({ tool }: { tool: ToolMeta }) {
   return (
     <a className="card" href={href(tool)}>
-      <span className="ticon" aria-hidden="true">{toolIcon(tool)}</span>
+      <span className="ticon" aria-hidden="true"><Icon name={toolIcon(tool)} /></span>
       <span>
         <span className="card-title">{tool.name} <Tag tool={tool} /></span>
         <span className="card-desc">{tool.description}</span>
@@ -75,7 +76,7 @@ export function Home({ notFound }: { notFound: boolean }) {
         <section className="home-phone" aria-label="On this phone">
           <div className="libhead"><h2>On this phone</h2></div>
           <a className="card" href="#/browse">
-            <span className="ticon" aria-hidden="true">📁</span>
+            <span className="ticon" aria-hidden="true"><Icon name="phone" /></span>
             <span>
               <span className="card-title">Browse this phone</span>
               <span className="card-desc">Find your documents here. Allow access once, no file manager needed.</span>
@@ -93,7 +94,7 @@ export function Home({ notFound }: { notFound: boolean }) {
           <div className="rows">
             {canRead && (
               <a className="rowlink" href={readHref} onClick={() => giveFiles(dropped)}>
-                <span className="ticon" aria-hidden="true">▤</span>
+                <span className="ticon" aria-hidden="true"><Icon name="read" /></span>
                 <span>
                   <span className="card-title">Open &amp; read <span className="tag tag-beta">beta</span></span>
                   <span className="card-desc">Look at it here, on this device.</span>
@@ -104,7 +105,7 @@ export function Home({ notFound }: { notFound: boolean }) {
             {matches.length === 0 && !canRead && <p className="empty">No tool works with this file type yet.</p>}
             {matches.map((t) => (
               <a key={t.id} className="rowlink" href={href(t)} onClick={() => giveFiles(dropped)}>
-                <span className="ticon" aria-hidden="true">{toolIcon(t)}</span>
+                <span className="ticon" aria-hidden="true"><Icon name={toolIcon(t)} /></span>
                 <span>
                   <span className="card-title">{t.name} <Tag tool={t} /></span>
                   <span className="card-desc">{t.description}</span>
@@ -149,7 +150,7 @@ export function Home({ notFound }: { notFound: boolean }) {
           <div className="grid">
             {showReader && (
               <a className="card" href="#/open">
-                <span className="ticon" aria-hidden="true">▤</span>
+                <span className="ticon" aria-hidden="true"><Icon name="read" /></span>
                 <span>
                   <span className="card-title">{READER.name} <Tag tool={READER} /></span>
                   <span className="card-desc">{READER.description}</span>

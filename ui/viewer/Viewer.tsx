@@ -13,6 +13,7 @@ import { EditToolbar } from "./editor/EditToolbar";
 import { useEditor } from "./editor/useEditor";
 import { NeedsPassword, openPdf, renderDensity, type PDFDocumentProxy } from "./pdf";
 import { buildPageText, countWords, findAll, rectsFor, snippet, type PageText, type Rect } from "./search";
+import { Icon } from "../icons";
 
 const MAX_MATCHES = 500;
 
@@ -274,7 +275,7 @@ export default function Viewer() {
       <main className="narrow">
         <a href="#/" className="back">← All tools</a>
         <div className="tool-head">
-          <span className="ticon" aria-hidden="true">▤</span>
+          <span className="ticon" aria-hidden="true"><Icon name="read" /></span>
           <h1>Open & read a PDF</h1>
         </div>
         <p className="lead">See every page, zoom in, and use any tool on it. The file stays on this device.</p>
@@ -317,7 +318,7 @@ export default function Viewer() {
       <div className="pv-actions">
         {actions.map((t) => (
           <a key={t.id} className="rowlink" href={`#/tool/${encodeURIComponent(t.id)}`} onClick={() => giveFiles([file])}>
-            <span className="ticon" aria-hidden="true">{toolIcon(t)}</span>
+            <span className="ticon" aria-hidden="true"><Icon name={toolIcon(t)} /></span>
             <span className="card-title">{t.name}</span>
             <span className="chev" aria-hidden="true">›</span>
           </a>
@@ -349,18 +350,18 @@ export default function Viewer() {
         </div>
       )}
       <div className="pv-bar">
-        <button className="icon" onClick={close} aria-label="Close this file" title="Close">✕</button>
+        <button className="icon" onClick={close} aria-label="Close this file" title="Close"><Icon name="close" size={18} /></button>
         <span className="pv-name" title={file.name}>{file.name}</span>
         <span className="tag tag-beta" title={EARLY_NOTICE}>beta</span>
         <button className={"icon" + (searchOpen ? " on" : "")} onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))} aria-label="Find text in this PDF (Ctrl+F)" aria-pressed={searchOpen} title="Find text (Ctrl+F)"><SearchIcon /></button>
         <span className="pv-zoom">
-          <button className="icon" onClick={() => step(-1)} aria-label="Zoom out" disabled={zoom <= ZOOMS[0]!}>−</button>
+          <button className="icon" onClick={() => step(-1)} aria-label="Zoom out" disabled={zoom <= ZOOMS[0]!}><Icon name="minus" size={18} /></button>
           <button className="btn ghost pv-pct" onClick={() => setZoom(1)} title="Fit to width">{Math.round(zoom * 100)}%</button>
-          <button className="icon" onClick={() => step(1)} aria-label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]!}>+</button>
+          <button className="icon" onClick={() => step(1)} aria-label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]!}><Icon name="plus" size={18} /></button>
         </span>
         <span className="pv-count" aria-live="polite">Page {current} of {n}</span>
         <button className={"btn pv-editbtn" + (editor.active ? " on" : "")} aria-pressed={editor.active} onClick={() => (editor.active ? editor.exit() : editor.setActive(true))} title="Add text, cover things, highlight">
-          ✎ <span>Edit</span>
+          <Icon name="pencil" size={16} /> <span>Edit</span>
         </button>
         <button className="btn pv-readbtn" onClick={toggleReading} disabled={editor.active} title={editor.active ? "Finish editing first" : "Hide everything except the pages"}>
           <BookIcon /> <span>Reading mode</span>
@@ -379,9 +380,9 @@ export default function Viewer() {
           <span className="pv-found muted" aria-live="polite">
             {query.trim() ? (busy && !matches.length ? "Searching " + busy : matches.length ? (cur + 1) + " of " + matches.length + (matches.length >= MAX_MATCHES ? "+" : "") + (busy ? " …" : "") : noText ? "No text in this PDF (scans?)" : "No matches") : ""}
           </span>
-          <button className="icon" onClick={() => hop(-1)} disabled={!matches.length} aria-label="Previous match" title="Previous (Shift+Enter)">↑</button>
-          <button className="icon" onClick={() => hop(1)} disabled={!matches.length} aria-label="Next match" title="Next (Enter)">↓</button>
-          <button className="icon" onClick={closeSearch} aria-label="Close search" title="Close (Esc)">✕</button>
+          <button className="icon" onClick={() => hop(-1)} disabled={!matches.length} aria-label="Previous match" title="Previous (Shift+Enter)"><Icon name="up" size={18} /></button>
+          <button className="icon" onClick={() => hop(1)} disabled={!matches.length} aria-label="Next match" title="Next (Enter)"><Icon name="down" size={18} /></button>
+          <button className="icon" onClick={closeSearch} aria-label="Close search" title="Close (Esc)"><Icon name="close" size={18} /></button>
         </div>
       )}
 
@@ -405,11 +406,11 @@ export default function Viewer() {
       </div>
 
       <nav className="pv-tabs" aria-label="Viewer">
-        <button className={sheet === "pages" ? "on" : ""} onClick={() => setSheet(sheet === "pages" ? null : "pages")}>☰<span>Pages</span></button>
-        <button onClick={() => step(-1)} aria-label="Zoom out">−<span>Smaller</span></button>
-        <button onClick={() => step(1)} aria-label="Zoom in">+<span>Bigger</span></button>
+        <button className={sheet === "pages" ? "on" : ""} onClick={() => setSheet(sheet === "pages" ? null : "pages")}><Icon name="menu" /><span>Pages</span></button>
+        <button onClick={() => step(-1)} aria-label="Zoom out"><Icon name="minus" /><span>Smaller</span></button>
+        <button onClick={() => step(1)} aria-label="Zoom in"><Icon name="plus" /><span>Bigger</span></button>
         <button onClick={toggleReading} aria-label="Reading mode"><BookIcon /><span>Read</span></button>
-        <button className={sheet === "tools" ? "on" : ""} onClick={() => setSheet(sheet === "tools" ? null : "tools")}>⋯<span>Tools</span></button>
+        <button className={sheet === "tools" ? "on" : ""} onClick={() => setSheet(sheet === "tools" ? null : "tools")}><Icon name="more" /><span>Tools</span></button>
       </nav>
     </div>
   );

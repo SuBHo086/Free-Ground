@@ -10,6 +10,7 @@ import { extOf, toolIcon } from "./looks";
 import { formatSize } from "./format";
 import { loadNaming, saveNaming } from "./prefs";
 import { canReplaceInPlace, saveFile } from "./save";
+import { Icon } from "./icons";
 
 export function ToolPage({ tool }: { tool: ToolMeta }) {
   // Files handed over from the home screen or the reader (only the ones this tool accepts).
@@ -164,7 +165,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
     <main className="narrow">
       <a href="#/" className="back">← All tools</a>
       <div className="tool-head">
-        <span className="ticon" aria-hidden="true">{toolIcon(tool)}</span>
+        <span className="ticon" aria-hidden="true"><Icon name={toolIcon(tool)} /></span>
         <h1>{tool.name}</h1>
       </div>
       <p className="lead">{tool.description}</p>
@@ -182,11 +183,11 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
                   <span className="fname">{f.name} <span className="muted">({formatSize(f.size)})</span></span>
                   {tool.multiple && (
                     <>
-                      <button className="icon" aria-label={`Move ${f.name} up`} disabled={i === 0 || running} onClick={() => move(i, -1)}>↑</button>
-                      <button className="icon" aria-label={`Move ${f.name} down`} disabled={i === files.length - 1 || running} onClick={() => move(i, 1)}>↓</button>
+                      <button className="icon" aria-label={`Move ${f.name} up`} disabled={i === 0 || running} onClick={() => move(i, -1)}><Icon name="up" size={18} /></button>
+                      <button className="icon" aria-label={`Move ${f.name} down`} disabled={i === files.length - 1 || running} onClick={() => move(i, 1)}><Icon name="down" size={18} /></button>
                     </>
                   )}
-                  <button className="icon" aria-label={`Remove ${f.name}`} disabled={running} onClick={() => setFiles(files.filter((_, j) => j !== i))}>✕</button>
+                  <button className="icon" aria-label={`Remove ${f.name}`} disabled={running} onClick={() => setFiles(files.filter((_, j) => j !== i))}><Icon name="close" size={18} /></button>
                 </li>
               ))}
             </ul>

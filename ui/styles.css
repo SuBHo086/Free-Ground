@@ -371,3 +371,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .preview-size { font-size: 1.1rem; }
 
 .browse-sub { display: block; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Line icons (ui/icons.tsx) */
+.ic { display: block; flex: none; }
+button.icon .ic, .btn .ic { display: inline-block; vertical-align: middle; }
+.tool-head .ticon .ic { width: 26px; height: 26px; }
+.browse-ic { display: grid; place-items: center; color: var(--accent); flex: none; }
