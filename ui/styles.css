@@ -57,8 +57,6 @@ a { color: var(--accent); }
 .top-sep { width: 1px; height: 20px; background: var(--line); }
 .top-where { color: var(--muted); font-size: 0.92rem; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.dot.on { background: var(--ok); }
 
 /* Page */
 .page { max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }

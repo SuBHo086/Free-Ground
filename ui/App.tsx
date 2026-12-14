@@ -110,7 +110,6 @@ export function App() {
           <span className="top-sep" aria-hidden="true" />
           <span className="top-where">{viewing ? "Reader" : browsing ? "Browse this phone" : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : "All tools"}</span>
           <span className="top-right">
-            <span className={`dot${offlineReady ? " on" : ""}`} aria-hidden="true" title={offlineReady ? "Works offline" : "On this device"} />
             <span className="top-status">{offlineReady ? "Works offline" : "On this device"}</span>
             <a className="theme-btn" href="#/settings" aria-label="Settings" title="Settings"><Gear /></a>
             <ThemeButton />
