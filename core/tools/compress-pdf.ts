@@ -53,7 +53,7 @@ export const run: ToolRun = async (files, options, ctx) => {
     );
   }
   if (smart && shrunk === 0 && data.length > input.data.length * 0.97) {
-    throw new Error("Smart found no pictures it can shrink in this PDF (they may already be small, or a type it does not handle yet). Try Light, or wait for Strong.");
+    throw new Error("Smart found no pictures it can shrink in this PDF (they may already be small, or a type it does not handle yet). Try Light, or try Strong (it turns the pages into pictures).");
   }
   return [{ name: pdfName(input.name), data, mime: "application/pdf" }];
 };

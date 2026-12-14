@@ -29,7 +29,11 @@ export function outputName(
   const [, ext] = splitExt(producedName);
   let stem: string;
   if (prefs.mode === "replace") stem = inStem;
-  else if (prefs.mode === "custom" && prefs.custom.trim()) stem = prefs.custom.trim();
+  else if (prefs.mode === "custom" && prefs.custom.trim()) {
+    stem = prefs.custom.trim();
+    // typed "my copy.pdf": don't produce "my copy.pdf.pdf"
+    if (ext && stem.length > ext.length && stem.toLowerCase().endsWith(ext.toLowerCase())) stem = stem.slice(0, -ext.length);
+  }
   else stem = inStem + prefs.suffix;
   if (total > 1) stem += `_${index + 1}`;
   return clean(stem) + ext;
