@@ -354,6 +354,8 @@ Owner should be able to answer these. Rationale already decided is filled in; th
 | 2026-12-14 | UI design chosen by owner from the 12-concept deck: layout = Concept 03 "Tool Library" (search, file-type chips, tool grid), look = Concept 02 "Drop Zone" (warm paper, terracotta, serif headline, peach drop box). Borrowed: drop a file on home -> list of tools that accept it (02), Ctrl+K / "/" to search (07). Save button moved to the top of the result. Not taken yet: recent files/pins (would store file data; owner decision), page thumbnails canvas (11, needs pdf.js), universal preview (10), mobile bottom tab bar |
 | 2026-12-14 | Offline PWA added (service worker generated at build, cache-first, same-origin only). Tools load by file name = tool id |
 | 2026-12-14 | Project scaffolded (section 10): Vite + React + TypeScript, registry, home, tool page, worker, naming, Merge PDF (Beta). 18 tests pass |
+| 2026-12-14 | Word and Excel now look like Word (white pages) and Excel (cell grid, column letters, tabs, formats). Own readers replace mammoth and read-excel-file (both removed). Simple edits: Word text, new paragraph (Enter), delete, spacing; Excel cell values. Saving rewrites only the touched XML parts; mixed formatting inside an edited paragraph is flattened to its first run; Excel formulas recalculate when opened in Excel |
+| 2026-12-14 | Push to github.com/SuBHo086/Free-Ground (public, no LICENSE yet). Android app via Capacitor (no INTERNET permission, save via Share sheet). Windows app via Tauri + Inno Setup installer script (installer/free-ground.iss). Dev-server fix: fg-font loader also in main plugins |
 
 ---
 

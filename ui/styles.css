@@ -312,3 +312,36 @@ a.theme-btn { text-decoration: none; }
 .ed-sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
 .ed-sw.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .ed-colors input[type="color"] { width: 34px; height: 34px; padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* Word and Excel look (ui/viewer/office.tsx) */
+.of-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.of-field { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
+.of-field select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); }
+.dx { background: color-mix(in srgb, var(--fg) 12%, var(--bg)); padding: 16px 8px; border-radius: var(--radius); display: grid; gap: 16px; justify-items: center; overflow-x: auto; }
+.dx-page { background: #fff; color: #000; width: 100%; max-width: var(--pw); min-height: min(var(--ph), 1400px); box-sizing: border-box; padding: min(var(--pt), 8vw) min(var(--pr), 6vw) min(var(--pb), 8vw) min(var(--pl), 6vw); box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); font: 11pt/1.15 Calibri, Carlito, "Segoe UI", "Noto Sans", system-ui, sans-serif; overflow-wrap: anywhere; }
+.dx-p { display: flex; min-height: 1.15em; border-radius: 2px; }
+.dx-p.is-sel { outline: 1px dashed var(--accent); outline-offset: 2px; }
+.dx-t { flex: 1; min-width: 0; white-space: pre-wrap; outline: none; tab-size: 8; }
+.dx-t[contenteditable=true]:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); cursor: text; }
+.dx-t[contenteditable=true]:focus { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.dx-m { flex: none; user-select: none; }
+.dx-tblwrap { overflow-x: auto; max-width: 100%; }
+.dx-tbl { border-collapse: collapse; width: 100%; }
+.dx-tbl td { vertical-align: top; padding: 2px 6px; }
+.dx-tbl.bordered td { border: 1px solid #777; }
+.xl-wrap { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; margin: 8px 0; }
+.xl-fx { display: flex; border-bottom: 1px solid var(--line); font-size: 0.85rem; background: var(--bg); }
+.xl-name { flex: none; min-width: 64px; padding: 4px 10px; border-right: 1px solid var(--line); font-weight: 600; }
+.xl-fxv { padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
+.xl-scroll { overflow: auto; max-height: 68vh; background: #fff; color: #000; outline: none; }
+.xl { border-collapse: separate; border-spacing: 0; font: 14px/20px Calibri, Carlito, "Segoe UI", "Noto Sans", system-ui, sans-serif; }
+.xl th { position: sticky; top: 0; z-index: 2; background: #f0f0f0; color: #444; font-weight: 400; font-size: 12px; border-right: 1px solid #c8c8c8; border-bottom: 1px solid #c8c8c8; user-select: none; }
+.xl tbody th { position: sticky; left: 0; top: auto; z-index: 1; text-align: center; }
+.xl thead th.xl-corner { left: 0; z-index: 3; }
+.xl th.on { background: #d3e3fd; color: #000; }
+.xl td { border-right: 1px solid #e1e1e1; border-bottom: 1px solid #e1e1e1; padding: 0 4px; height: 20px; white-space: nowrap; overflow: hidden; text-overflow: clip; background: #fff; cursor: cell; }
+.xl td.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+.xl-in { width: 100%; box-sizing: border-box; border: 0; outline: 0; padding: 0; font: inherit; background: #fff; color: #000; }
+.xl-tabs { display: flex; gap: 2px; padding: 4px 6px 0; border-top: 1px solid var(--line); background: var(--bg); overflow-x: auto; }
+.xl-tabs button { font: inherit; font-size: 0.85rem; padding: 4px 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: transparent; color: var(--fg); cursor: pointer; white-space: nowrap; }
+.xl-tabs button.on { background: var(--surface); border-color: var(--line); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }

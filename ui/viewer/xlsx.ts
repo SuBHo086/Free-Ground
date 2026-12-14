@@ -1,11 +1,13 @@
-import { all, entry, kids, parseXml, resolvePath } from "./zipfile";
+import { replaceParts } from "./docx";
+import { decodeText } from "./text";
+import { all, kids, parseXml, resolvePath } from "./zipfile";
 
 // Excel (.xlsx) = a ZIP of XML. We read values AND how they look (column widths, bold, colours, number formats, merged
 // cells) so the sheet can be drawn like Excel's own grid. Formulas show their last saved result; charts are not drawn.
 
 export interface Cell { ref: string; v: string; right?: boolean; center?: boolean; b?: boolean; i?: boolean; color?: string; bg?: string }
 export interface Merge { r: number; c: number; rs: number; cs: number } // 0-based row/column, spans
-export interface SheetView { name: string; rows: (Cell | undefined)[][]; widths: number[]; heights: Record<number, number>; merges: Merge[]; totalRows: number; totalCols: number }
+export interface SheetView { name: string; path: string; rows: (Cell | undefined)[][]; widths: number[]; heights: Record<number, number>; merges: Merge[]; totalRows: number; totalCols: number }
 export interface Workbook { sheets: SheetView[] }
 
 export const colName = (c: number): string => { let s = ""; for (c++; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + ((c - 1) % 26)) + s; return s; };
@@ -118,9 +120,19 @@ const textOf = (el: Element): string => kids(el).filter((c) => c.localName === "
 
 export const MAX_ROWS = 2000;
 
+/** Only the first rows of a big sheet are drawn, so cut the rest away before the (slow) XML reading. Column widths and merged cells are kept. */
+function headOfSheet(bytes: Uint8Array, maxRows: number): Uint8Array {
+  if (bytes.length < 400_000) return bytes;
+  const text = decodeText(bytes);
+  let at = text.indexOf("<sheetData");
+  for (let k = 0; k <= maxRows && at >= 0; k++) at = text.indexOf("<row", at + 1);
+  if (at < 0) return bytes;
+  const end = text.indexOf("</sheetData>", at);
+  return end < 0 ? bytes : new TextEncoder().encode(text.slice(0, at) + text.slice(end));
+}
+
 /** Open a workbook. Only the first `maxRows` rows of each sheet are turned into cells (big files stay quick). */
-export function openXlsx(data: Uint8Array, parts: Record<string, Uint8Array>, maxRows = MAX_ROWS): Workbook {
-  void data;
+export function openXlsx(parts: Record<string, Uint8Array>, maxRows = MAX_ROWS): Workbook {
   const wbBytes = parts["xl/workbook.xml"];
   if (!wbBytes) throw new Error("not a workbook");
   const wb = parseXml(wbBytes);
@@ -137,8 +149,8 @@ export function openXlsx(data: Uint8Array, parts: Record<string, Uint8Array>, ma
     const path = target.get(s.getAttributeNS(R, "id") ?? "");
     const bytes = path ? parts[path] : undefined;
     const name = s.getAttribute("name") ?? "Sheet";
-    if (!bytes) { sheets.push({ name, rows: [], widths: [], heights: {}, merges: [], totalRows: 0, totalCols: 0 }); continue; }
-    const doc = parseXml(bytes);
+    if (!bytes) { sheets.push({ name, path: path ?? "", rows: [], widths: [], heights: {}, merges: [], totalRows: 0, totalCols: 0 }); continue; }
+    const doc = parseXml(headOfSheet(bytes, maxRows));
     const dim = parseRef((all(doc, "dimension")[0]?.getAttribute("ref") ?? "").split(":").pop() ?? "");
     const widths: number[] = [];
     for (const c of all(doc, "col")) {
@@ -180,10 +192,71 @@ export function openXlsx(data: Uint8Array, parts: Record<string, Uint8Array>, ma
       const [a, b] = (m.getAttribute("ref") ?? "").split(":").map((x) => parseRef(x));
       if (a && b && a.r < maxRows) merges.push({ r: a.r, c: a.c, rs: b.r - a.r + 1, cs: b.c - a.c + 1 });
     }
-    sheets.push({ name, rows, widths, heights, merges, totalRows: Math.max(lastRow + 1, dim ? dim.r + 1 : 0), totalCols: Math.max(maxCol + 1, dim ? dim.c + 1 : 0) });
+    sheets.push({ name, path: path!, rows, widths, heights, merges, totalRows: Math.max(lastRow + 1, dim ? dim.r + 1 : 0), totalCols: Math.max(maxCol + 1, dim ? dim.c + 1 : 0) });
   }
   return { sheets };
 }
 
-/** The same as openXlsx but straight from the file bytes. */
-export { entry };
+
+// ---- simple edit: change what a cell holds, keep everything else in the file ----
+
+const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+
+/** Put a value in one cell of a sheet's XML. Numbers stay numbers; anything else becomes text. Returns false if the cell address is invalid. */
+export function setCellValue(doc: Document, ref: string, value: string): boolean {
+  const at = parseRef(ref);
+  const sheetData = all(doc, "sheetData")[0];
+  if (!at || !sheetData) return false;
+  let row = kids(sheetData, "row").find((r) => Number(r.getAttribute("r")) === at.r + 1);
+  if (!row) {
+    row = doc.createElementNS(NS, "row");
+    row.setAttribute("r", String(at.r + 1));
+    const next = kids(sheetData, "row").find((r) => Number(r.getAttribute("r")) > at.r + 1);
+    sheetData.insertBefore(row, next ?? null);
+  }
+  let cell = kids(row, "c").find((c) => c.getAttribute("r") === ref);
+  if (!cell) {
+    cell = doc.createElementNS(NS, "c");
+    cell.setAttribute("r", ref);
+    const next = kids(row, "c").find((c) => (parseRef(c.getAttribute("r") ?? "")?.c ?? -1) > at.c);
+    row.insertBefore(cell, next ?? null);
+  }
+  for (const c of kids(cell)) cell.removeChild(c); // drops an old formula, value and text
+  cell.removeAttribute("t");
+  const v = value.trim();
+  if (v === "") return true;
+  if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(v)) {
+    const e = doc.createElementNS(NS, "v");
+    e.textContent = String(Number(v));
+    cell.appendChild(e);
+  } else {
+    cell.setAttribute("t", "inlineStr");
+    const is = doc.createElementNS(NS, "is"), t = doc.createElementNS(NS, "t");
+    t.setAttribute("xml:space", "preserve");
+    t.textContent = value;
+    is.appendChild(t);
+    cell.appendChild(is);
+  }
+  return true;
+}
+
+/** The finished file: the original ZIP with the changed sheets replaced. Excel is told to recalculate its formulas when it opens the file. */
+export function saveXlsx(original: Uint8Array, sheets: Map<string, Document>, parts: Record<string, Uint8Array>): Uint8Array {
+  const td = new TextDecoder(), te = new TextEncoder();
+  const changes: Record<string, Uint8Array | null> = {};
+  for (const [path, doc] of sheets) changes[path] = te.encode(new XMLSerializer().serializeToString(doc));
+  const wb = parts["xl/workbook.xml"];
+  if (wb) {
+    let s = td.decode(wb);
+    if (/<calcPr\b/.test(s)) s = s.replace(/<calcPr\b([^>]*?)(\/?)>/, (m, a: string, c: string) => (/fullCalcOnLoad/.test(a) ? m : `<calcPr${a} fullCalcOnLoad="1"${c}>`));
+    else s = s.replace(/<\/workbook>/, `<calcPr fullCalcOnLoad="1"/></workbook>`);
+    changes["xl/workbook.xml"] = te.encode(s);
+  }
+  if (parts["xl/calcChain.xml"]) { // a stale list of formula cells would make Excel ask to "repair" the file
+    changes["xl/calcChain.xml"] = null;
+    const ct = parts["[Content_Types].xml"], rl = parts["xl/_rels/workbook.xml.rels"];
+    if (ct) changes["[Content_Types].xml"] = te.encode(td.decode(ct).replace(/<Override[^>]*calcChain[^>]*\/>/, ""));
+    if (rl) changes["xl/_rels/workbook.xml.rels"] = te.encode(td.decode(rl).replace(/<Relationship[^>]*calcChain[^>]*\/>/, ""));
+  }
+  return replaceParts(original, changes);
+}

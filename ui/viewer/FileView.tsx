@@ -1,5 +1,5 @@
 import { unzipSync } from "fflate";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { tools } from "../../core/registry";
 import { outputName } from "../../core/naming";
 import { DropZone } from "../DropZone";
@@ -10,50 +10,10 @@ import { extOf, toolIcon, toolsFor } from "../looks";
 import { loadNaming } from "../prefs";
 import { canReplaceInPlace, saveFile } from "../save";
 import { EpubView, PptxView } from "./books";
-import { Docx } from "./docx";
 import { Markdown } from "./markdown";
 import { EDITABLE, KIND_LABEL, kindOf, VIEW_EXTS, type Kind } from "./kinds";
 import { decodeText, guessDelimiter, parseCsv } from "./text";
 import { jsonNode, Tree, xmlNode, type TreeNode } from "./tree";
-
-type Sheet = { sheet: string; data: (string | number | boolean | Date | null)[][] };
-type Office = { html: string } | { sheets: Sheet[] } | { error: string } | null;
-
-/** Read a Word or Excel file in the background (ui/viewer/office.worker.ts). */
-function useOffice(kind: Kind, data: Uint8Array): Office {
-  const [out, setOut] = useState<Office>(null);
-  useEffect(() => {
-    if (kind !== "docx" && kind !== "xlsx") return;
-    setOut(null);
-    const w = new Worker(new URL("./office.worker.ts", import.meta.url), { type: "module" });
-    w.onmessage = (e) => { if (e.data?.fg === 1) setOut(e.data.error ? { error: e.data.error } : e.data); };
-    w.onerror = () => setOut({ error: "unreadable" });
-    w.postMessage({ kind, data: data.slice() });
-    return () => w.terminate();
-  }, [kind, data]);
-  return out;
-}
-
-const cellText = (v: Sheet["data"][number][number]): string =>
-  v === null ? "" : v instanceof Date ? (v.getUTCHours() + v.getUTCMinutes() + v.getUTCSeconds() === 0 ? v.toISOString().slice(0, 10) : v.toISOString().slice(0, 16).replace("T", " ")) : typeof v === "boolean" ? (v ? "TRUE" : "FALSE") : String(v);
-
-function Sheets({ sheets }: { sheets: Sheet[] }) {
-  const [i, setI] = useState(0);
-  const cur = sheets[Math.min(i, sheets.length - 1)];
-  const rows = useMemo(() => (cur ? cur.data.slice(0, MAX_ROWS).map((r) => r.map(cellText)) : []), [cur]);
-  if (!cur) return <p className="empty">This workbook has no sheets.</p>;
-  return (
-    <>
-      {sheets.length > 1 && (
-        <div className="fv-tabs" aria-label="Sheets">
-          {sheets.map((s, j) => <button key={j} className="chip" aria-pressed={j === i} onClick={() => setI(j)}>{s.sheet}</button>)}
-        </div>
-      )}
-      <p className="muted">Values as last saved by Excel. Formulas, charts and styles are not shown.</p>
-      <Table rows={rows} total={cur.data.length} />
-    </>
-  );
-}
 
 type Parsed = { tree: TreeNode } | { error: string };
 
@@ -62,6 +22,7 @@ type Parsed = { tree: TreeNode } | { error: string };
 
 const MAX_TEXT_LINES = 5000;
 const MAX_ROWS = 2000;
+const OfficeView = lazy(() => import("./office"));
 const MAX_TREE_BYTES = 20_000_000;
 const MIME: Partial<Record<Kind, string>> = { text: "text/plain", markdown: "text/markdown", json: "application/json", csv: "text/csv", code: "text/plain" };
 const TEXTY: Kind[] = ["text", "markdown", "csv", "json", "xml", "html", "code"];
@@ -158,7 +119,6 @@ function Body({ kind, file, data, text }: { kind: Kind; file: File; data: Uint8A
   const url = useObjectUrl(data, file);
   const [raw, setRaw] = useState(false);
   const big = data.length > MAX_TREE_BYTES;
-  const office = useOffice(kind, data);
 
   const json = useMemo<Parsed | null>(() => {
     if (kind !== "json" || big) return null;
@@ -207,11 +167,7 @@ function Body({ kind, file, data, text }: { kind: Kind; file: File; data: Uint8A
     case "pptx": return <PptxView data={data} />;
     case "docx":
     case "xlsx":
-      if (!office) return <p className="muted" aria-live="polite">Reading the {KIND_LABEL[kind].toLowerCase()}…</p>;
-      if ("error" in office) return <p className="error" role="alert">This {KIND_LABEL[kind].toLowerCase()} could not be read. It may be damaged, password-protected, or an older format.</p>;
-      return "html" in office
-        ? <><p className="notice" role="note">Approximate view: the layout, fonts and page breaks may differ from Word. Only the content is shown.</p><Docx html={office.html} /></>
-        : <Sheets sheets={office.sheets} />;
+      return <Suspense fallback={<p className="muted">Loading…</p>}><OfficeView kind={kind} file={file} data={data} /></Suspense>;
     default: return <p className="empty">Free Ground cannot open {extOf(file.name) ? `${extOf(file.name)} files` : "this kind of file"} yet. Nothing was uploaded.</p>;
   }
 }
