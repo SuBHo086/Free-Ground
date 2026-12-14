@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Free Ground: free, offline PDF and document tools</title>
+<meta name="description" content="Free Ground: PDF, picture, Word and Excel tools that work fully offline. No uploads, no accounts, no tracking. Download for Windows and Android.">
+<link rel="icon" href="favicon.png">
+<style>
+:root{--bg:#f7f2ec;--surface:#fffbf7;--fg:#2a211c;--muted:#7a6a60;--line:#eadfd6;--accent:#65419c;--accent-fg:#fff;--soft:#ede8f3}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1613;--surface:#241f1b;--fg:#f3ebe4;--muted:#b5a79c;--line:#3a322c;--accent:#a38dc4;--accent-fg:#1a1613;--soft:#332b33}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+main{max-width:760px;margin:0 auto;padding:40px 20px 24px}
+header{display:flex;align-items:center;gap:14px}
+header img{width:56px;height:56px;border-radius:14px}
+header b{font-size:1.4rem}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:500;font-size:clamp(2rem,6vw,3rem);line-height:1.15;letter-spacing:-.02em;margin:32px 0 12px}
+.lead{font-size:1.15rem;color:var(--muted);margin:0 0 28px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:0 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px}
+.card h2{margin:0 0 4px;font-size:1.1rem}
+.card p{margin:0 0 14px;color:var(--muted);font-size:.92rem}
+.btn{display:block;text-align:center;padding:13px 16px;border-radius:12px;background:var(--accent);color:var(--accent-fg);font-weight:700;text-decoration:none}
+.btn:hover,.btn:focus-visible{outline:3px solid var(--soft);outline-offset:2px;filter:brightness(1.08)}
+.note{font-size:.9rem;color:var(--muted);margin:0 0 36px}
+h3{font-size:1.15rem;margin:36px 0 10px}
+ul{padding-left:20px}li{margin:6px 0}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+details p,details ol{margin:10px 0 2px}
+footer{max-width:760px;margin:0 auto;padding:0 20px 48px;color:var(--muted);font-size:.85rem}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<header><img src="icon.png" alt="" width="56" height="56"><b>Free Ground</b></header>
+<h1>PDF and document tools that never leave your device.</h1>
+<p class="lead">Merge, split, compress and read PDFs. Convert and shrink pictures. Open and edit Word and Excel files. All free, all offline.</p>
+
+<div class="dl">
+  <div class="card">
+    <h2>Windows</h2>
+    <p>Windows 10 or 11 · about 6 MB · no admin needed</p>
+    <a class="btn" href="https://github.com/SuBHo086/Free-Ground/releases/latest/download/FreeGround-Setup.exe">Download for Windows</a>
+  </div>
+  <div class="card">
+    <h2>Android</h2>
+    <p>Android phones · about 7 MB · works without internet</p>
+    <a class="btn" href="https://github.com/SuBHo086/Free-Ground/releases/latest/download/FreeGround-android.apk">Download for Android</a>
+  </div>
+</div>
+<p class="note">Downloads come straight from GitHub. This is an early version: some tools are marked Beta and may break.</p>
+
+<h3>Why people use it</h3>
+<ul>
+  <li><b>Your files stay with you.</b> Nothing is uploaded. The app has no internet permission on Android and no accounts anywhere.</li>
+  <li><b>No tracking, no ads, no watermark.</b> Your files come out exactly as they should, never with our name on them.</li>
+  <li><b>Light on old phones.</b> Small download, tools load only when you open them.</li>
+  <li><b>Open source.</b> Anyone can read the code on <a href="https://github.com/SuBHo086/Free-Ground">GitHub</a>.</li>
+</ul>
+
+<h3>Installing</h3>
+<details>
+  <summary>Windows says "Windows protected your PC"</summary>
+  <p>The installer is not code-signed yet, because signing costs money. Click <b>More info</b>, then <b>Run anyway</b>. It installs only for your user account.</p>
+</details>
+<details>
+  <summary>Android asks about unknown sources</summary>
+  <ol>
+    <li>Open the downloaded file. If Android blocks it, tap <b>Settings</b> and allow installs from your browser or file manager, just for this app.</li>
+    <li>Tap <b>Install</b>. Play Protect may say it has not seen the app before; choose <b>Install anyway</b>.</li>
+  </ol>
+</details>
+</main>
+<footer>Designed and built by SuBHo · <a href="https://github.com/SuBHo086/Free-Ground">Source code</a> · No cookies, no analytics, no outside requests on this page.</footer>
+</body>
+</html>
