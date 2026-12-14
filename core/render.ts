@@ -100,6 +100,26 @@ export interface PageRenderer {
 // Biggest picture we allow for one page, to stay safe on phones with little memory.
 const MAX_PIXELS = 12_000_000;
 
+/**
+ * Start the pdf.js helper worker and wait until it says it is ready (pdf.js itself does not need that first message).
+ * The Windows app's web view will not load a worker file from inside another worker, but it does run a tiny
+ * generated script that imports the same file, so that is the second try. Returns null if neither starts.
+ */
+async function startHelper(): Promise<Worker | null> {
+  const abs = new URL(workerUrl, self.location.href).href;
+  const attempt = (url: string) => new Promise<Worker | null>((done) => {
+    let w: Worker;
+    try { w = new Worker(url, { type: "module" }); } catch { return done(null); }
+    const timer = setTimeout(() => { w.terminate(); done(null); }, 15000);
+    w.addEventListener("message", () => { clearTimeout(timer); done(w); }, { once: true });
+    w.addEventListener("error", () => { clearTimeout(timer); w.terminate(); done(null); }, { once: true });
+  });
+  const direct = await attempt(abs);
+  if (direct) return direct;
+  const blob = URL.createObjectURL(new Blob([`import ${JSON.stringify(abs)};`], { type: "text/javascript" }));
+  try { return await attempt(blob); } finally { URL.revokeObjectURL(blob); }
+}
+
 export async function openRenderer(data: Uint8Array): Promise<PageRenderer> {
   if (typeof OffscreenCanvas === "undefined") {
     throw new Error("This browser cannot draw pages in the background. Please use an up-to-date Chrome, Edge, Firefox or Safari.");
@@ -107,12 +127,7 @@ export async function openRenderer(data: Uint8Array): Promise<PageRenderer> {
   const pdfjs = await import("pdfjs-dist");
   // Start pdf.js's own helper worker ourselves. Left alone inside a worker, pdf.js falls back to running in this
   // same worker, where its messages mix with ours.
-  let port: Worker | null = null;
-  try {
-    port = new Worker(workerUrl, { type: "module" });
-  } catch {
-    port = null;
-  }
+  const port = await startHelper();
   if (port) pdfjs.GlobalWorkerOptions.workerPort = port;
   else pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   const task = pdfjs.getDocument({

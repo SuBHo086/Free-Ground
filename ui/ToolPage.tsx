@@ -5,7 +5,7 @@ import { CancelledError, runTool, type RunHandle } from "../core/run";
 import { DropZone } from "./DropZone";
 import { svgToPng } from "./svg";
 import { EARLY_NOTICE } from "./Home";
-import { useHandedFiles } from "./handoff";
+import { useHandedFiles, usePreset } from "./handoff";
 import { extOf, toolIcon } from "./looks";
 import { formatSize } from "./format";
 import { loadNaming, saveNaming } from "./prefs";
@@ -25,7 +25,8 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
   const [error, setError] = useState("");
   const [saveMsg, setSaveMsg] = useState("");
   const [naming, setNaming] = useState<NamingPrefs>(loadNaming);
-  const [opts, setOpts] = useState<Record<string, string>>(() => Object.fromEntries((tool.options ?? []).map((o) => [o.id, o.default])));
+  const preset = usePreset(); // settings picked in the quick menu (Windows app), if any
+  const [opts, setOpts] = useState<Record<string, string>>(() => ({ ...Object.fromEntries((tool.options ?? []).map((o) => [o.id, o.default])), ...preset.opts }));
   const handle = useRef<RunHandle | null>(null);
 
   const replaceOk = canReplaceInPlace();
@@ -107,6 +108,15 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       setRunning(false);
     }
   };
+
+  // Quick menu "start at once" choices: run as soon as the screen opens (once).
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!preset.auto || autoRan.current || files.length < tool.minFiles) return;
+    autoRan.current = true;
+    void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const changeNaming = (p: NamingPrefs) => {
     setNaming(p);

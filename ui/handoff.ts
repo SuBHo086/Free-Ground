@@ -13,3 +13,13 @@ export function useHandedFiles<T>(pick: (files: File[]) => T): T {
   useEffect(() => { pending = []; }, []);
   return value;
 }
+
+/** Settings chosen in the quick menu, handed over with the files: options to pre-fill, start at once, or open the editor. */
+export interface Preset { opts?: Record<string, string>; auto?: boolean; edit?: boolean }
+let preset: Preset = {};
+export const givePreset = (p: Preset) => void (preset = p);
+export function usePreset(): Preset {
+  const [value] = useState(() => preset);
+  useEffect(() => { preset = {}; }, []);
+  return value;
+}

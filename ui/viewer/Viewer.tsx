@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tools } from "../../core/registry";
 import { DropZone } from "../DropZone";
 import { formatSize } from "../format";
-import { giveFiles, useHandedFiles } from "../handoff";
+import { giveFiles, useHandedFiles, usePreset } from "../handoff";
 import { VIEW_EXTS } from "./kinds";
 import { EARLY_NOTICE } from "../Home";
 import { extOf, toolIcon, toolsFor } from "../looks";
@@ -67,6 +67,9 @@ export default function Viewer() {
   const [reading, setReading] = useState(false); // Reading mode: only the pages, nothing else
   const density = useMemo(renderDensity, []);
   const editor = useEditor(file);
+  // Quick menu "Edit": turn the editor on once the pages are there.
+  const startEdit = usePreset().edit;
+  useEffect(() => { if (startEdit && doc) editor.setActive(true); }, [startEdit, doc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reading mode also hides the app's top bar (outside this component), so it is flagged on <html>.
   useEffect(() => {

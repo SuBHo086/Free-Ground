@@ -1,5 +1,6 @@
 // Windows desktop app only (Tauri): the quick menu. Elsewhere `desktop` is undefined and nothing here runs.
-import { giveFiles } from "./handoff";
+import { giveFiles, givePreset } from "./handoff";
+import type { Choice } from "./quickmenu";
 import { extOf } from "./looks";
 
 interface TauriGlobal {
@@ -15,14 +16,16 @@ export const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 /** Main window: when a tool is picked in the round menu, load the picked files and open that tool. */
 export function listenForQuickMenu() {
   if (!desktop) return;
-  void desktop.event.listen<{ tool: string; files: string[] }>("open-with", async ({ payload }) => {
+  void desktop.event.listen<{ choice: Choice; files: string[] }>("open-with", async ({ payload }) => {
     try {
       const files = await Promise.all(payload.files.map(async (path) =>
         // Bytes may arrive as an ArrayBuffer or a plain number list: Uint8Array accepts both.
         new File([new Uint8Array(await desktop.core.invoke<ArrayBuffer | number[]>("read_picked", { path }))], baseName(path))));
       giveFiles(files);
+      const { tool, opts, auto, edit } = payload.choice;
+      givePreset({ opts, auto, edit });
       const pdf = files.length === 1 && extOf(files[0]!.name) === ".pdf";
-      const target = payload.tool === "read" ? (pdf ? "#/view" : "#/open") : `#/tool/${encodeURIComponent(payload.tool)}`;
+      const target = tool === "read" ? (pdf ? "#/view" : "#/open") : `#/tool/${encodeURIComponent(tool)}`;
       // Leave the current screen first, so the same tool opened again starts fresh with the new file.
       location.hash = "#/quick";
       setTimeout(() => { location.hash = target; }, 30);

@@ -387,7 +387,7 @@ button.icon .ic, .btn .ic { display: inline-block; vertical-align: middle; }
 /* Round quick menu (Windows app, its own see-through window): a ring of slices */
 html.ring-mode, html.ring-mode body { background: transparent !important; overflow: hidden; margin: 0; }
 html.ring-mode #root { display: grid; place-items: center; min-height: 100vh; }
-.pie { position: relative; width: 400px; height: 400px; animation: pie-open 0.24s cubic-bezier(.2,.9,.3,1.2) both; }
+.pie { position: relative; width: 440px; height: 440px; animation: pie-open 0.24s cubic-bezier(.2,.9,.3,1.2) both; }
 .pie svg { display: block; overflow: visible; filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.3)); }
 @keyframes pie-open { from { transform: scale(0.35) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .pie-slice { cursor: pointer; outline: none; transition: transform 0.16s ease-out; animation: pie-in 0.3s ease-out both; }
@@ -400,8 +400,13 @@ html.ring-mode #root { display: grid; place-items: center; min-height: 100vh; }
 .pie-slice:focus-visible path { stroke: var(--accent); stroke-width: 3; }
 .pie-rim { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0.55; }
 .pie-hub { fill: var(--bg); stroke: var(--accent); stroke-width: 2; cursor: pointer; }
-.pie-text { position: absolute; left: 50%; top: 50%; width: 120px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
-.pie-text p { margin: 0; overflow-wrap: anywhere; line-height: 1.25; }
-.pie-file { font-weight: 600; font-size: 0.9rem; color: var(--fg); max-height: 3.8em; overflow: hidden; }
-.pie-hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px !important; }
-.pie-tool { font-weight: 700; color: var(--fg); font-size: 1.05rem; }
+.pie-slice text { fill: var(--fg); font-size: 12.5px; font-weight: 600; pointer-events: none; }
+.pie-slice .pie-more { fill: var(--muted); font-size: 16px; font-weight: 700; }
+.pie-slice.hot text { fill: var(--bg); }
+/* Text in the middle: kept inside the square that fits in the centre circle, long names cut to two lines */
+.pie-text { position: absolute; left: 50%; top: 50%; width: 124px; max-height: 124px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; display: flex; flex-direction: column; justify-content: center; gap: 4px; overflow: hidden; }
+.pie-text p { margin: 0; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.pie-file { font-weight: 600; font-size: 0.82rem; color: var(--fg); -webkit-line-clamp: 2; }
+.pie-hint { font-size: 0.72rem; color: var(--muted); -webkit-line-clamp: 3; }
+.pie-tool { font-weight: 700; color: var(--fg); font-size: 0.92rem; -webkit-line-clamp: 2; }
+.pie-back { font-weight: 700; color: var(--accent); font-size: 1rem; }

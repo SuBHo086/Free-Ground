@@ -11,11 +11,14 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 const SHORTCUT: &str = "ctrl+alt+f";
-const RING: f64 = 420.0; // size of the round menu window, in screen points
+const RING: f64 = 460.0; // size of the round menu window, in screen points
 
 /// The files picked with the shortcut. Only these may be read by the app (see read_picked).
 #[derive(Default)]
 struct Picked(Mutex<Vec<String>>);
+
+/// When the quick menu was last shown. Windows reports a short focus change while it appears; that must not close it.
+struct Shown(Mutex<std::time::Instant>);
 
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -26,6 +29,13 @@ fn show_main(app: &AppHandle) {
 }
 
 fn open_ring(app: &AppHandle) {
+    // Pressing the shortcut again while the menu is open closes it.
+    if let Some(w) = app.get_webview_window("ring") {
+        if w.is_visible().unwrap_or(false) {
+            let _ = w.hide();
+            return;
+        }
+    }
     #[cfg(windows)]
     let files = explorer::selected_files();
     #[cfg(not(windows))]
@@ -63,6 +73,7 @@ fn open_ring(app: &AppHandle) {
         let _ = ring.set_position(PhysicalPosition::new(x as i32, y as i32));
     }
     let _ = ring.emit_to("ring", "ring-files", files);
+    *app.state::<Shown>().0.lock().unwrap() = std::time::Instant::now();
     let _ = ring.show();
     let _ = ring.set_focus();
 }
@@ -81,11 +92,11 @@ fn ring_close(app: AppHandle) {
 
 /// The user picked a tool in the round menu: open it in the main window with the picked files.
 #[tauri::command]
-fn ring_pick(app: AppHandle, tool: String) {
+fn ring_pick(app: AppHandle, choice: serde_json::Value) {
     ring_close(app.clone());
     show_main(&app);
     let files = app.state::<Picked>().0.lock().unwrap().clone();
-    let _ = app.emit_to("main", "open-with", serde_json::json!({ "tool": tool, "files": files }));
+    let _ = app.emit_to("main", "open-with", serde_json::json!({ "choice": choice, "files": files }));
 }
 
 /// Read one of the picked files. Any other path is refused, so the page can never read other files on the PC.
@@ -113,6 +124,7 @@ pub fn run() {
                 .build(),
         )
         .manage(Picked::default())
+        .manage(Shown(Mutex::new(std::time::Instant::now())))
         .invoke_handler(tauri::generate_handler![ring_files, ring_close, ring_pick, read_picked])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -157,6 +169,13 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             // Closing the main window keeps Free Ground near the clock so the shortcut keeps working. Quit is in the tray menu.
+            // The quick menu closes as soon as the user clicks anywhere else.
+            if let WindowEvent::Focused(false) = event {
+                let settled = window.state::<Shown>().0.lock().unwrap().elapsed() > std::time::Duration::from_millis(500);
+                if window.label() == "ring" && settled {
+                    let _ = window.hide();
+                }
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();
