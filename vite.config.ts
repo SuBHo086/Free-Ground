@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { join, relative } from "node:path";
 import { defineConfig } from "vitest/config";
 import type { Plugin } from "vite";
@@ -7,10 +8,10 @@ import react from "@vitejs/plugin-react";
 
 // Privacy guarantee: the built app may not make any network request.
 // (Applied to builds only, because the dev server needs a websocket for hot reload.)
-// Add 'wasm-unsafe-eval' to script-src when the first WebAssembly engine (MuPDF) is added.
+// 'wasm-unsafe-eval' lets the app run WebAssembly (the MuPDF engine). It allows no network and no eval() of text.
 const CSP = [
   "default-src 'none'",
-  "script-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "media-src blob:", // audio and video the user opened, played from a temporary local address
@@ -57,6 +58,26 @@ const swPlugin = (): Plugin => {
   };
 };
 
+// MuPDF (core/mupdf.ts). Its engine file would normally be fetched, which the CSP forbids, so it is built into a
+// lazy JS module instead: gzip-packed (10.4 MB -> about 4 MB) and base64. The worker unpacks it with the browser's own
+// gzip decoder. The engine's own "fetch the .wasm next to me" line is cut so the build does not copy the raw 10 MB file too.
+const MUPDF_ID = "\0fg-mupdf-wasm";
+const mupdfPlugin = (): Plugin => ({
+  name: "free-ground-mupdf",
+  resolveId: (id) => (id === "fg-mupdf-wasm" ? MUPDF_ID : null),
+  load(id) {
+    if (id !== MUPDF_ID) return null;
+    const packed = gzipSync(readFileSync("node_modules/mupdf/dist/mupdf-wasm.wasm"), { level: 9 });
+    return `export default ${JSON.stringify(packed.toString("base64"))};`;
+  },
+  transform(code, id) {
+    if (!id.replaceAll("\\", "/").endsWith("mupdf/dist/mupdf-wasm.js")) return null;
+    const cut = code.replace('new URL("mupdf-wasm.wasm",import.meta.url).href', '"mupdf-wasm.wasm"');
+    if (cut === code) throw new Error("mupdf-wasm.js changed: update mupdfPlugin");
+    return cut;
+  },
+});
+
 // pdf.js decodes JPEG 2000 and JBIG2 scans with WebAssembly, or with these plain-JS fallbacks.
 // We use the JS fallbacks (useWasm:false): no 'wasm-unsafe-eval' and no fetch() needed, so the strict CSP stays.
 // pdf.js imports them by fixed name from a folder, so they are copied as-is to /pdfjs/.
@@ -93,9 +114,9 @@ const pdfjsAssetsPlugin = (): Plugin => ({
 
 export default defineConfig({
   base: "./",
-  plugins: [react(), cspPlugin(), swPlugin(), pdfjsAssetsPlugin(), pdfjsFontsPlugin()], // the font loader is needed by the dev server too, not only the worker build
+  plugins: [react(), cspPlugin(), swPlugin(), pdfjsAssetsPlugin(), pdfjsFontsPlugin(), mupdfPlugin()], // the font loader is needed by the dev server too, not only the worker build
   // ES-module workers share the app's chunks, so each tool's code exists once and loads only when that tool runs.
-  worker: { format: "es", plugins: () => [pdfjsFontsPlugin()] }, // workers are built separately: they need the font loader too
+  worker: { format: "es", plugins: () => [pdfjsFontsPlugin(), mupdfPlugin()] }, // workers are built separately: they need the font loader too
   build: { modulePreload: { polyfill: false } }, // the polyfill uses fetch(), which the CSP forbids
   test: { environment: "node", include: ["core/**/*.test.ts", "ui/**/*.test.{ts,tsx}", "tests/**/*.test.ts"] },
 });

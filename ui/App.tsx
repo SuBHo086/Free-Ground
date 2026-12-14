@@ -14,6 +14,7 @@ const Viewer = lazy(() => import("./viewer/Viewer"));
 const Browse = lazy(() => import("./Browse")); // Android app only: browse the phone for documents
 const FileView = lazy(() => import("./viewer/FileView")); // everything that is not a PDF
 const Ring = lazy(() => import("./Ring")); // Windows app: the round quick menu window
+const EngineCheck = lazy(() => import("./EngineCheck")); // hidden: #/engine-check
 const QuickMenuIntro = lazy(() => import("./QuickMenuGuide").then((m) => ({ default: m.QuickMenuIntro }))); // Windows app: pop-up on opening
 
 // Tiny hash router: "#/tool/<id>" opens a tool, anything else is the home screen.
@@ -95,6 +96,7 @@ export function App() {
   const browsing = hash === "#/browse";
   const settings = hash === "#/settings";
   const about = hash === "#/about";
+  if (hash === "#/engine-check") return <Suspense fallback={null}><div className="page"><EngineCheck /></div></Suspense>;
   if (hash === "#/ring") return <Suspense fallback={null}><Ring /></Suspense>;
   if (hash === "#/quick") return null; // a blink while the quick menu opens a tool
   return (
