@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { allFiles, base64ToBytes, canBrowse, lastFolder, markFromBrowse, rememberFolder, type Entry, type Listing } from "./allfiles";
+import { allFiles, base64ToBytes, canBrowse, DOC_EXTS, lastFolder, loadMode, markFromBrowse, rememberFolder, saveMode, scanCache, setScanCache, type BrowseMode, type Doc, type Listing } from "./allfiles";
 import { formatSize } from "./format";
 import { giveFiles } from "./handoff";
 import { extOf } from "./looks";
-import { VIEW_EXTS } from "./viewer/kinds";
 
 // "Browse this phone": a separate screen (Android app only) to find and open documents without the file manager.
 const join = (dir: string, name: string) => dir.replace(/\/$/, "") + "/" + name;
@@ -17,7 +16,10 @@ export default function Browse() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [query, setQuery] = useState("");
-  const [all, setAll] = useState(false); // false = only files this app can open
+  const [mode, setMode] = useState<BrowseMode>(loadMode); // "docs" = one list of every document, "folders" = folder by folder
+  const [docs, setDocs] = useState<Doc[] | null>(scanCache?.files ?? null);
+  const [truncated, setTruncated] = useState(scanCache?.truncated ?? false);
+  const pick = (m: BrowseMode) => { setMode(m); saveMode(m); setQuery(""); };
 
   const check = useCallback(() => allFiles.status().then((s) => setGranted(s.granted)).catch(() => setGranted(false)), []);
   useEffect(() => {
@@ -31,12 +33,18 @@ export default function Browse() {
     setError(""); setQuery("");
     allFiles.list({ path }).then((l) => { rememberFolder(l.path); setList(l); }).catch((e: Error) => setError(e.message || "This folder could not be opened."));
   }, []);
-  useEffect(() => { if (granted) open(lastFolder); }, [granted, open]);
+  useEffect(() => { if (granted && mode === "folders") open(lastFolder); }, [granted, mode, open]);
 
-  const openFile = async (dir: string, e: Entry) => {
+  const scan = useCallback(() => {
+    setError(""); setDocs(null);
+    allFiles.scan({ exts: DOC_EXTS }).then((r) => { setScanCache(r); setDocs(r.files); setTruncated(r.truncated); }).catch((e: Error) => { setDocs([]); setError(e.message || "Documents could not be listed."); });
+  }, []);
+  useEffect(() => { if (granted && mode === "docs" && !scanCache) scan(); }, [granted, mode, scan]);
+
+  const openFile = async (path: string, e: { name: string; mtime: number }) => {
     setBusy(e.name); setError("");
     try {
-      const { data } = await allFiles.read({ path: join(dir, e.name) });
+      const { data } = await allFiles.read({ path });
       giveFiles([new File([base64ToBytes(data) as Uint8Array<ArrayBuffer>], e.name, { lastModified: e.mtime })]);
       markFromBrowse(true);
       location.hash = "#/open";
@@ -51,9 +59,14 @@ export default function Browse() {
     if (!list) return [];
     const q = query.trim().toLowerCase();
     return list.entries
-      .filter((e) => (!q || e.name.toLowerCase().includes(q)) && (e.dir || all || VIEW_EXTS.includes(extOf(e.name))))
+      .filter((e) => (!q || e.name.toLowerCase().includes(q)) && (e.dir || DOC_EXTS.includes(extOf(e.name))))
       .sort((a, b) => (a.dir !== b.dir ? (a.dir ? -1 : 1) : a.dir ? a.name.localeCompare(b.name) : b.mtime - a.mtime));
-  }, [list, query, all]);
+  }, [list, query]);
+
+  const docRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (docs ?? []).filter((d) => !q || d.name.toLowerCase().includes(q)).sort((a, b) => b.mtime - a.mtime);
+  }, [docs, query]);
 
   if (!canBrowse) return <main><p className="empty">Browsing files is only in the Android app. Here, use Choose file or drop a file.</p></main>;
   if (granted === null) return <main><p className="muted">Loading…</p></main>;
@@ -74,9 +87,44 @@ export default function Browse() {
     );
   }
 
+  const switcher = (
+    <div className="row browse-nav" role="group" aria-label="How to list documents">
+      <button className={"btn" + (mode === "docs" ? " primary" : "")} aria-pressed={mode === "docs"} onClick={() => pick("docs")}>All documents</button>
+      <button className={"btn" + (mode === "folders" ? " primary" : "")} aria-pressed={mode === "folders"} onClick={() => pick("folders")}>By folder</button>
+    </div>
+  );
+  const folderOf = (p: string) => parentOf(p).replace(/^\/storage\/emulated\/0/, "Phone storage");
+
+  if (mode === "docs") {
+    return (
+      <main>
+        <p className="display">Browse this phone.</p>
+        {switcher}
+        <input className="text" type="search" placeholder="Search documents" aria-label="Search documents" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {error && <p className="notice narrow" role="alert">{error}</p>}
+        {docs === null && <p className="muted" aria-live="polite">Finding your documents…</p>}
+        <ul className="browse-list">
+          {docRows.map((d) => (
+            <li key={d.path}>
+              <button className="browse-row browse-doc" disabled={busy !== ""} onClick={() => void openFile(d.path, d)}>
+                <span aria-hidden="true">📄</span>
+                <span className="browse-name">{d.name}<span className="muted browse-sub">{folderOf(d.path)}</span></span>
+                <span className="muted browse-meta">{busy === d.name ? "Opening…" : `${formatSize(d.size)} · ${when(d.mtime)}`}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {docs && docRows.length === 0 && !error && <p className="empty">{query ? "Nothing matches." : "No documents found."}</p>}
+        {truncated && <p className="muted">Showing the newest documents only. Use search or By folder to find others.</p>}
+        {docs && <button className="btn" onClick={scan}>Refresh</button>}
+      </main>
+    );
+  }
+
   return (
     <main>
       <p className="display">Browse this phone.</p>
+      {switcher}
       <p className="muted" aria-live="polite">{list ? list.path.replace(/^\/storage\/emulated\/0/, "Phone storage") : "Loading…"}</p>
       <div className="row browse-nav">
         <button className="btn" onClick={() => list && open(parentOf(list.path))} disabled={!list || list.atRoot}>← Up</button>
@@ -85,13 +133,12 @@ export default function Browse() {
         <button className="btn" onClick={() => open("/storage/emulated/0/Documents")}>Documents</button>
       </div>
       <input className="text" type="search" placeholder="Search in this folder" aria-label="Search in this folder" value={query} onChange={(e) => setQuery(e.target.value)} />
-      <label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show every file, not just ones Free Ground can open</label>
       {error && <p className="notice narrow" role="alert">{error}</p>}
       {list && !list.readable && <p className="notice narrow">Android keeps this folder closed to all apps.</p>}
       <ul className="browse-list">
         {rows.map((e) => (
           <li key={e.name}>
-            <button className="browse-row" disabled={busy !== ""} onClick={() => (e.dir ? open(join(list!.path, e.name)) : void openFile(list!.path, e))}>
+            <button className="browse-row" disabled={busy !== ""} onClick={() => (e.dir ? open(join(list!.path, e.name)) : void openFile(join(list!.path, e.name), e))}>
               <span aria-hidden="true">{e.dir ? "📁" : "📄"}</span>
               <span className="browse-name">{e.name}</span>
               <span className="muted browse-meta">{busy === e.name ? "Opening…" : e.dir ? "" : `${formatSize(e.size)} · ${when(e.mtime)}`}</span>

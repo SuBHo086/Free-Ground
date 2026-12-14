@@ -2,12 +2,14 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 
 // Android only: browse the phone's shared storage after the user allows "All files access" once (android/.../AllFilesPlugin.java).
 export interface Entry { name: string; dir: boolean; size: number; mtime: number }
+export interface Doc { path: string; name: string; size: number; mtime: number }
 export interface Listing { path: string; atRoot: boolean; readable: boolean; entries: Entry[] }
 interface AllFilesPlugin {
   status(): Promise<{ granted: boolean; root: string }>;
   request(): Promise<void>;
   list(o: { path?: string }): Promise<Listing>;
   read(o: { path: string }): Promise<{ data: string }>;
+  scan(o: { exts: string[] }): Promise<{ files: Doc[]; truncated: boolean }>;
 }
 
 export const canBrowse = Capacitor.isNativePlatform();
@@ -32,3 +34,20 @@ export const backTarget = (hash: string): string | null => {
 // The folder last shown, so Back from a document lands where you were (memory only, forgotten when the app closes).
 export let lastFolder: string | undefined;
 export const rememberFolder = (p: string) => void (lastFolder = p);
+
+// What counts as a "document" on the Browse screen: only types Free Ground can open as a document, no pictures, music, code or archives.
+export const DOC_EXTS = [".pdf", ".docx", ".xlsx", ".pptx", ".epub", ".txt", ".md", ".csv", ".json"];
+
+// "By document" (a flat list of every document) or "By folder": remembered on this device.
+export type BrowseMode = "docs" | "folders";
+const MODE_KEY = "freeground.browsemode";
+export const loadMode = (): BrowseMode => {
+  try { return localStorage.getItem(MODE_KEY) === "folders" ? "folders" : "docs"; } catch { return "docs"; }
+};
+export const saveMode = (m: BrowseMode) => {
+  try { localStorage.setItem(MODE_KEY, m); } catch { /* storage blocked: not remembered */ }
+};
+
+// The last scan, kept while the app is open so coming back from a document is instant. Refresh scans again.
+export let scanCache: { files: Doc[]; truncated: boolean } | null = null;
+export const setScanCache = (c: typeof scanCache) => void (scanCache = c);

@@ -19,6 +19,10 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Lets the app browse the phone's shared storage (Documents, Downloads, ...) after the user allows
@@ -109,6 +113,52 @@ public class AllFilesPlugin extends Plugin {
             call.resolve(r);
         } catch (Exception e) {
             call.reject("This folder could not be opened.");
+        }
+    }
+
+    /** Finds every document on shared storage (files with one of the given extensions), whatever folder it is in. */
+    @PluginMethod
+    public void scan(PluginCall call) {
+        if (!granted()) { call.reject("Access to files has not been allowed yet."); return; }
+        try {
+            Set<String> exts = new HashSet<>();
+            JSArray wanted = call.getArray("exts");
+            for (int i = 0; wanted != null && i < wanted.length(); i++) exts.add(wanted.getString(i).toLowerCase(Locale.ROOT));
+            File r = root().getCanonicalFile();
+            File androidDir = new File(r, "Android"); // other apps' private data: closed to every app anyway
+            ArrayDeque<File> stack = new ArrayDeque<>();
+            stack.push(r);
+            JSArray out = new JSArray();
+            int count = 0, max = 4000;
+            long deadline = System.currentTimeMillis() + 25_000; // never leave a slow phone waiting forever
+            boolean truncated = false;
+            while (!stack.isEmpty() && !truncated) {
+                File[] kids = stack.pop().listFiles();
+                if (kids == null) continue;
+                for (File k : kids) {
+                    String n = k.getName();
+                    if (n.startsWith(".")) continue;
+                    if (k.isDirectory()) {
+                        if (!k.equals(androidDir)) stack.push(k);
+                        continue;
+                    }
+                    int dot = n.lastIndexOf('.');
+                    if (dot < 0 || !exts.contains(n.substring(dot).toLowerCase(Locale.ROOT))) continue;
+                    JSObject o = new JSObject();
+                    o.put("path", k.getPath());
+                    o.put("name", n);
+                    o.put("size", k.length());
+                    o.put("mtime", k.lastModified());
+                    out.put(o);
+                    if (++count >= max || System.currentTimeMillis() > deadline) { truncated = true; break; }
+                }
+            }
+            JSObject res = new JSObject();
+            res.put("files", out);
+            res.put("truncated", truncated);
+            call.resolve(res);
+        } catch (Exception e) {
+            call.reject("Documents could not be listed.");
         }
     }
 
