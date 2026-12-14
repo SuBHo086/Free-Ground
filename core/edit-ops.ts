@@ -4,8 +4,10 @@
 // Positions are in PDF points (1/72 inch) on the page AS YOU SEE IT: x from the left edge, y from the TOP edge.
 // Page numbers start at 1.
 
-export type FontFamily = "helvetica" | "times" | "courier";
-export const FONT_FAMILIES: FontFamily[] = ["helvetica", "times", "courier"];
+import { fontInfo } from "./font-list";
+
+/** A font id from core/fonts.ts ("helvetica", "inter", "lora", ...). */
+export type FontFamily = string;
 
 interface Box { id?: string; page: number; x: number; y: number; w: number }
 export type TextMark = Box & { t: "text"; text: string; size: number; color: string; font: FontFamily; bold?: boolean; italic?: boolean };
@@ -31,7 +33,7 @@ export function validateMarks(raw: unknown, pageCount: number): Mark[] {
     if (m.t === "text") {
       if (typeof m.text !== "string" || m.text.length > 5000) throw bad("text is too long");
       if (!num(m.size, 4, 300)) throw bad("text size");
-      if (!FONT_FAMILIES.includes(m.font as FontFamily)) throw bad("font");
+      if (typeof m.font !== "string" || !fontInfo(m.font)) throw bad("font");
     } else if (!num(m.h, 0.1, 20000)) throw bad("height");
   }
   return raw as Mark[];

@@ -1,19 +1,27 @@
 import { BlendMode, degrees, PDFFont, rgb, StandardFonts } from "@cantoo/pdf-lib";
-import { LINE_HEIGHT, validateMarks, wrapText, type FontFamily, type TextMark } from "../edit-ops";
+import { LINE_HEIGHT, validateMarks, wrapText, type TextMark } from "../edit-ops";
+import { fontFile, fontInfo, styleFor } from "../font-list";
+import { woffToSfnt } from "../woff";
 import type { ToolRun } from "../types";
 import { checkLatin, loadPdf, pdfName, visualFrame } from "../pdfutil";
 
 // Draws the editor's marks (text boxes, cover patches, highlights) ON TOP of the pages and saves a new PDF.
 // The page's own text and pictures are never changed or removed. (A cover hides what is under it from view only.)
 
-const FONT: Record<FontFamily, [StandardFonts, StandardFonts, StandardFonts, StandardFonts]> = {
+const FONT: Record<string, [StandardFonts, StandardFonts, StandardFonts, StandardFonts]> = {
   helvetica: [StandardFonts.Helvetica, StandardFonts.HelveticaBold, StandardFonts.HelveticaOblique, StandardFonts.HelveticaBoldOblique],
   times: [StandardFonts.TimesRoman, StandardFonts.TimesRomanBold, StandardFonts.TimesRomanItalic, StandardFonts.TimesRomanBoldItalic],
   courier: [StandardFonts.Courier, StandardFonts.CourierBold, StandardFonts.CourierOblique, StandardFonts.CourierBoldOblique],
 };
 // Where the baseline sits inside a line box (as a fraction of the font size). Matches how a browser lays out the
 // look-alike fonts (Arial, Times New Roman, Courier New) at the same line height, so the saved file matches the preview.
-export const BASELINE: Record<FontFamily, number> = { helvetica: 0.95, times: 0.94, courier: 0.87 };
+export const BASELINE: Record<string, number> = { helvetica: 0.95, times: 0.94, courier: 0.87 };
+
+/**
+ * For the bundled fonts the browser places the baseline from the font's own height numbers: half the spare line
+ * space above, then the font's ascent. The saved text uses the same sum so it lands where the preview showed it.
+ */
+export const baselineOf = (ascent: number, descent: number, unitsPerEm: number) => (LINE_HEIGHT - (ascent - descent) / unitsPerEm) / 2 + ascent / unitsPerEm;
 
 const colorOf = (hex: string) => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
 const fontIndex = (m: TextMark) => (m.bold && m.italic ? 3 : m.bold ? 1 : m.italic ? 2 : 0);
@@ -24,11 +32,28 @@ export const run: ToolRun = async (files, options, ctx) => {
   const pages = doc.getPages();
   const marks = validateMarks((options as { marks?: unknown } | null)?.marks, pages.length);
 
-  const fonts = new Map<string, PDFFont>();
+  const fonts = new Map<string, { font: PDFFont; baseline: number }>();
+  let fontkitReady = false;
   const fontFor = async (m: TextMark) => {
-    const name = FONT[m.font][fontIndex(m)];
-    let f = fonts.get(name);
-    if (!f) fonts.set(name, (f = await doc.embedFont(name)));
+    const info = fontInfo(m.font)!;
+    if (info.builtIn) {
+      const name = FONT[m.font]![fontIndex(m)]!;
+      let f = fonts.get(name);
+      if (!f) fonts.set(name, (f = { font: await doc.embedFont(name), baseline: BASELINE[m.font]! }));
+      return f;
+    }
+    const style = styleFor(info, !!m.bold, !!m.italic);
+    const key = `${m.font}/${style}`;
+    let f = fonts.get(key);
+    if (!f) {
+      const fontkit = (await import("@pdf-lib/fontkit")).default; // only loaded when a bundled font is used
+      if (!fontkitReady) { doc.registerFontkit(fontkit); fontkitReady = true; }
+      const sfnt = woffToSfnt(await fontFile(m.font, style));
+      // The whole font is embedded (about 20-60 KB): the library's "only the letters used" option breaks these files.
+      const face = fontkit.create(sfnt) as unknown as { ascent: number; descent: number; unitsPerEm: number };
+      f = { font: await doc.embedFont(sfnt, { subset: false }), baseline: baselineOf(face.ascent, face.descent, face.unitsPerEm) };
+      fonts.set(key, f);
+    }
     return f;
   };
 
@@ -40,13 +65,13 @@ export const run: ToolRun = async (files, options, ctx) => {
     if (m.t === "text") {
       if (!m.text.trim()) continue; // an empty box draws nothing
       anyText = true;
-      const font = await fontFor(m);
+      const { font, baseline } = await fontFor(m);
       checkLatin(font, m.text, "A text box");
       const lines = wrapText(m.text, m.w, (s) => font.widthOfTextAtSize(s, m.size));
       const color = colorOf(m.color);
       lines.forEach((line, n) => {
         if (!line) return;
-        const baselineFromTop = m.y + m.size * (LINE_HEIGHT * n + BASELINE[m.font]);
+        const baselineFromTop = m.y + m.size * (LINE_HEIGHT * n + baseline);
         const p = f.at(m.x, f.height - baselineFromTop);
         page.drawText(line, { x: p.x, y: p.y, size: m.size, font, color, rotate: turn });
       });

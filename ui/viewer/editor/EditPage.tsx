@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { LINE_HEIGHT, type FontFamily } from "../../../core/edit-ops";
+import { LINE_HEIGHT } from "../../../core/edit-ops";
+import { fontInfo, styleFor } from "../../../core/font-list";
+import { cssFamily, useFaces } from "./fontface";
 import type { EMark, Editor } from "./useEditor";
 
 // The marks of one page, drawn over the page, and the pointer handling to create, move, resize and type them.
 // Positions are in PDF points (see core/edit-ops.ts); `scale` turns points into screen pixels.
 
-const FONT_CSS: Record<FontFamily, string> = {
-  helvetica: 'Helvetica, Arial, "Liberation Sans", sans-serif',
-  times: '"Times New Roman", Times, "Liberation Serif", serif',
-  courier: '"Courier New", Courier, "Liberation Mono", monospace',
-};
 const DEFAULT_TEXT_W = 170;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -21,6 +18,8 @@ function MarkView({ m, editor, geo }: { m: EMark; editor: Editor; geo: Geo }) {
   const box = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const drag = useRef<Drag | null>(null);
+  const info = m.t === "text" ? fontInfo(m.font) : undefined;
+  useFaces(m.t === "text" && info ? [[m.font, styleFor(info, !!m.bold, !!m.italic)]] : []); // re-draws once the font file is in
   const selected = editor.selectedId === m.id;
   const editing = editor.editingId === m.id;
   const interactive = editor.tool === "select";
@@ -57,7 +56,7 @@ function MarkView({ m, editor, geo }: { m: EMark; editor: Editor; geo: Geo }) {
   if (m.t === "highlight") { style.background = m.color; style.opacity = 0.4; style.mixBlendMode = "multiply"; }
 
   const textStyle: CSSProperties | undefined = m.t === "text"
-    ? { font: "inherit", fontFamily: FONT_CSS[m.font], fontSize: m.size * scale, lineHeight: LINE_HEIGHT, color: m.color, fontWeight: m.bold ? 700 : 400, fontStyle: m.italic ? "italic" : "normal" }
+    ? { font: "inherit", fontFamily: cssFamily(m.font), fontSize: m.size * scale, lineHeight: LINE_HEIGHT, color: m.color, fontWeight: m.bold ? 700 : 400, fontStyle: m.italic ? "italic" : "normal", fontSynthesis: "none" }
     : undefined;
 
   const label = m.t === "text" ? "Text box" : m.t === "cover" ? "Cover patch" : "Highlight";

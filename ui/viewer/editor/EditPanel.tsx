@@ -1,10 +1,57 @@
-import { FONT_FAMILIES, type FontFamily } from "../../../core/edit-ops";
+import { useEffect, useRef, useState } from "react";
+import { FONT_GROUPS, FONTS, fontInfo, type FontStyle } from "../../../core/font-list";
+import { cssFamily, useFaces } from "./fontface";
 import type { Editor } from "./useEditor";
 
 const TEXT_COLORS = ["#000000", "#c0392b", "#1f4fbf", "#1b7f3b", "#6a1b9a", "#ffffff"];
 const COVER_COLORS = ["#ffffff", "#f5f0e6", "#e0e0e0", "#000000"];
 const HIGHLIGHT_COLORS = ["#ffeb3b", "#7cfc9a", "#ff9ecb", "#7fd4ff", "#ffb347"];
-const FONT_LABEL: Record<FontFamily, string> = { helvetica: "Helvetica (sans-serif)", times: "Times (serif)", courier: "Courier (typewriter)" };
+
+/** Font picker: every font's name written in that font, in groups. The font files load only while the list is open. */
+function FontPicker({ value, onPick }: { value: string; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const current = fontInfo(value);
+  useFaces(open ? FONTS.map((f): [string, FontStyle] => [f.id, "r"]) : [[value, "r"]]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    box.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "center" });
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  const shown = FONTS.filter((f) => !q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div className="fp" ref={box} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }}>
+      <span className="opt-label">Font</span>
+      <button type="button" className="fp-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)} style={{ fontFamily: cssFamily(value) }}>
+        {current?.name ?? value}<span className="fp-caret" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="fp-pop">
+          <input className="text fp-search" type="search" placeholder={`Search ${FONTS.length} fonts`} aria-label="Search fonts" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={matchMedia("(pointer: fine)").matches} /* no keyboard popping up over the list on phones */ />
+          <div className="fp-list" role="listbox" aria-label="Fonts">
+            {FONT_GROUPS.map((g) => {
+              const fonts = shown.filter((f) => f.group === g);
+              return fonts.length ? (
+                <div key={g} role="group" aria-label={g}>
+                  <div className="fp-group">{g}</div>
+                  {fonts.map((f) => (
+                    <button key={f.id} type="button" role="option" aria-selected={f.id === value} className="fp-opt" style={{ fontFamily: cssFamily(f.id) }} onClick={() => { onPick(f.id); setOpen(false); setQ(""); }}>
+                      {f.name}
+                    </button>
+                  ))}
+                </div>
+              ) : null;
+            })}
+            {!shown.length && <p className="muted fp-none">No font with that name.</p>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Colors({ value, choices, onPick }: { value: string; choices: string[]; onPick: (c: string) => void }) {
   return (
@@ -32,20 +79,16 @@ export function EditPanel({ editor }: { editor: Editor }) {
       {m?.t === "text" && (
         <div className="ed-props">
           <h3 className="pv-h">Text</h3>
-          <label className="opt">Font
-            <select value={m.font} onChange={(e) => editor.update(m.id, { font: e.target.value as FontFamily })}>
-              {FONT_FAMILIES.map((f) => <option key={f} value={f}>{FONT_LABEL[f]}</option>)}
-            </select>
-          </label>
+          <FontPicker value={m.font} onPick={(id) => editor.update(m.id, { font: id })} />
           <div className="ed-row">
             <label className="opt">Size
               <input className="text" type="number" min={4} max={300} value={m.size} onChange={(e) => editor.update(m.id, { size: Math.min(300, Math.max(4, Number(e.target.value) || 12)) })} />
             </label>
-            <button className={`btn${m.bold ? " on" : ""}`} aria-pressed={!!m.bold} onClick={() => editor.update(m.id, { bold: !m.bold })}><b>B</b></button>
-            <button className={`btn${m.italic ? " on" : ""}`} aria-pressed={!!m.italic} onClick={() => editor.update(m.id, { italic: !m.italic })}><i>I</i></button>
+            <button className={`btn${m.bold ? " on" : ""}`} aria-pressed={!!m.bold} disabled={!fontInfo(m.font)?.styles.includes("b")} title={fontInfo(m.font)?.styles.includes("b") ? "Bold" : "This font has no bold"} onClick={() => editor.update(m.id, { bold: !m.bold })}><b>B</b></button>
+            <button className={`btn${m.italic ? " on" : ""}`} aria-pressed={!!m.italic} disabled={!fontInfo(m.font)?.styles.includes("i")} title={fontInfo(m.font)?.styles.includes("i") ? "Italic" : "This font has no italic"} onClick={() => editor.update(m.id, { italic: !m.italic })}><i>I</i></button>
           </div>
           <Colors value={m.color} choices={TEXT_COLORS} onPick={(c) => editor.update(m.id, { color: c })} />
-          <p className="muted pv-details">Text uses English letters for now (the rupee sign and Hindi are not available yet). The font is the closest standard one, not the PDF's own.</p>
+          <p className="muted pv-details">Text uses English letters for now (the rupee sign and Hindi are not available yet). Fonts are built into the app; the one you pick is saved inside the new PDF.</p>
         </div>
       )}
       {m?.t === "cover" && (

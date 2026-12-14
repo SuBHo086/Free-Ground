@@ -476,3 +476,17 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .ready-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 #for-file { scroll-margin-top: 72px; }
 .ready-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Font picker in the PDF editor */
+.fp { position: relative; display: grid; gap: 4px; margin: 8px 0; }
+.opt-label { font-size: 0.9rem; }
+.fp-btn { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font-size: 1.05rem; text-align: left; cursor: pointer; }
+.fp-caret { font-family: system-ui, sans-serif; color: var(--muted); font-size: 0.8rem; }
+.fp-pop { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin-top: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); padding: 8px; }
+.fp-search { width: 100%; margin: 0 0 6px; }
+.fp-list { max-height: min(55vh, 420px); overflow-y: auto; }
+.fp-group { position: sticky; top: 0; background: var(--surface); padding: 8px 6px 4px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.fp-opt { display: block; width: 100%; min-height: 40px; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--fg); font-size: 1.1rem; text-align: left; cursor: pointer; }
+.fp-opt:hover { background: var(--accent-soft); }
+.fp-opt[aria-selected="true"] { background: var(--accent); color: var(--accent-fg); }
+.fp-none { padding: 8px; }
