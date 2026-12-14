@@ -53,7 +53,7 @@ export function DropZone({ accept, multiple, onFiles, hero, picked, nextId }: Pr
         <p className="ready-line"><strong>Ready</strong> · {formatSize(picked.reduce((s, f) => s + f.size, 0))}</p>
         <div className="ready-actions">
           {nextId && <button className="btn primary" onClick={() => document.getElementById(nextId)?.scrollIntoView({ behavior: "smooth", block: "start" })}>Choose what to do <Icon name="down" size={18} /></button>}
-          <label className="btn">Change {one ? "file" : "files"}{input}</label>
+          <label className="btn pick">Change {one ? "file" : "files"}{input}</label>
         </div>
       </div>
     );
