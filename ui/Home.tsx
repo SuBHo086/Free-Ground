@@ -8,6 +8,8 @@ import { categoryOf, extOf, toolIcon, toolsFor } from "./looks";
 import { VIEW_EXTS } from "./viewer/kinds";
 import { canBrowse } from "./allfiles";
 import { Icon } from "./icons";
+import { desktop } from "./desktop";
+import { QuickMenuGuide } from "./QuickMenuGuide";
 
 // The reader is not a file-to-file tool, so it is not in the registry; this card only shows it on the home grid.
 const READER: ToolMeta = {
@@ -71,6 +73,12 @@ export function Home({ notFound }: { notFound: boolean }) {
       <p className="display">Start with a file.</p>
       <p className="sub">Merge, split, convert and tidy documents. Everything happens on this device.</p>
       <DropZone hero accept={ALL_ACCEPT} multiple onFiles={onFiles} />
+
+      {desktop && (
+        <section className="home-qm" aria-label="Quick menu">
+          <QuickMenuGuide />
+        </section>
+      )}
 
       {canBrowse && (
         <section className="home-phone" aria-label="On this phone">

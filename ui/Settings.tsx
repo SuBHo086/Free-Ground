@@ -4,6 +4,8 @@ import { ACCENTS, applyAccent, setAccent, storedAccent } from "./accent";
 import { loadNaming, saveNaming } from "./prefs";
 import { canReplaceInPlace } from "./save";
 import { followDevice, initialTheme, storedTheme, switchTheme, type Theme } from "./theme";
+import { desktop } from "./desktop";
+import { QuickMenuGuide } from "./QuickMenuGuide";
 
 type ThemeChoice = Theme | "device";
 
@@ -65,6 +67,13 @@ export function Settings() {
       <a className="back" href="#/">← All tools</a>
       <h1>Settings</h1>
       <p className="muted">Saved only in this browser on this device. Nothing is sent anywhere.</p>
+
+      {desktop && (
+        <fieldset>
+          <legend>Quick menu</legend>
+          <QuickMenuGuide heading={false} />
+        </fieldset>
+      )}
 
       <fieldset>
         <legend>Colour</legend>

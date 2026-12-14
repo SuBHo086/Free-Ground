@@ -10,7 +10,75 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWi
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-const SHORTCUT: &str = "ctrl+alt+f";
+const DEFAULT_SHORTCUT: &str = "ctrl+alt+f";
+
+/// The quick-menu shortcut in use, and the tray menu line that shows it. The user can change it (set_shortcut);
+/// it is saved in a small text file in the app's settings folder.
+struct Keys {
+    current: Mutex<String>,
+    active: Mutex<bool>,
+    hint: Mutex<Option<MenuItem<tauri::Wry>>>,
+}
+
+fn shortcut_file(app: &AppHandle) -> std::path::PathBuf {
+    app.path().app_config_dir().unwrap_or_default().join("shortcut.txt")
+}
+
+/// "ctrl+alt+f" -> "Ctrl+Alt+F"
+fn pretty(s: &str) -> String {
+    s.split('+')
+        .map(|p| {
+            let mut c = p.chars();
+            match c.next() { Some(f) => f.to_uppercase().collect::<String>() + c.as_str(), None => String::new() }
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+fn show_shortcut(app: &AppHandle, s: &str) {
+    if let Some(item) = app.state::<Keys>().hint.lock().unwrap().as_ref() {
+        let _ = item.set_text(format!("Quick menu: select a file, press {}", pretty(s)));
+    }
+    if let Some(tray) = app.tray_by_id("tray") {
+        let _ = tray.set_tooltip(Some(format!("Free Ground ({} for the quick menu)", pretty(s))));
+    }
+}
+
+#[derive(serde::Serialize)]
+struct ShortcutInfo {
+    shortcut: String,
+    active: bool,
+}
+
+#[tauri::command]
+fn get_shortcut(keys: tauri::State<Keys>) -> ShortcutInfo {
+    ShortcutInfo { shortcut: keys.current.lock().unwrap().clone(), active: *keys.active.lock().unwrap() }
+}
+
+/// Switch to a new shortcut. If Windows will not give it to us (another program has it), the old one stays.
+#[tauri::command]
+fn set_shortcut(app: AppHandle, shortcut: String) -> Result<(), String> {
+    let keys = app.state::<Keys>();
+    let old = keys.current.lock().unwrap().clone();
+    let gs = app.global_shortcut();
+    if *keys.active.lock().unwrap() {
+        let _ = gs.unregister(old.as_str());
+    }
+    if gs.register(shortcut.as_str()).is_err() {
+        let back = gs.register(old.as_str()).is_ok();
+        *keys.active.lock().unwrap() = back;
+        return Err("Another program already uses these keys. Try a different combination.".into());
+    }
+    *keys.current.lock().unwrap() = shortcut.clone();
+    *keys.active.lock().unwrap() = true;
+    let file = shortcut_file(&app);
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&file, &shortcut);
+    show_shortcut(&app, &shortcut);
+    Ok(())
+}
 /// Where both windows keep their web storage. A new folder name leaves behind the offline cache of versions up to
 /// 0.1.0, which otherwise kept serving the old screens after an update.
 fn web_data(app: &AppHandle) -> std::path::PathBuf {
@@ -131,8 +199,9 @@ pub fn run() {
                 .build(),
         )
         .manage(Picked::default())
+        .manage(Keys { current: Mutex::new(DEFAULT_SHORTCUT.into()), active: Mutex::new(false), hint: Mutex::new(None) })
         .manage(Shown(Mutex::new(std::time::Instant::now())))
-        .invoke_handler(tauri::generate_handler![ring_files, ring_close, ring_pick, read_picked])
+        .invoke_handler(tauri::generate_handler![ring_files, ring_close, ring_pick, read_picked, get_shortcut, set_shortcut])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is made here (not from the config alone) so it can use the fresh storage folder.
@@ -140,16 +209,24 @@ pub fn run() {
                 WebviewWindowBuilder::from_config(&handle, cfg)?.data_directory(web_data(&handle)).build()?;
             }
             // If another program already uses Ctrl+Alt+F, the app still starts; only the quick menu is missing.
-            let _ = app.global_shortcut().register(SHORTCUT);
+            let saved = std::fs::read_to_string(shortcut_file(&handle)).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+            let wanted = saved.unwrap_or_else(|| DEFAULT_SHORTCUT.into());
+            let ok = app.global_shortcut().register(wanted.as_str()).is_ok();
+            {
+                let keys = app.state::<Keys>();
+                *keys.current.lock().unwrap() = wanted.clone();
+                *keys.active.lock().unwrap() = ok;
+            }
 
             let open = MenuItem::with_id(app, "open", "Open Free Ground", true, None::<&str>)?;
-            let hint = MenuItem::with_id(app, "hint", "Quick menu: select a file, press Ctrl+Alt+F", false, None::<&str>)?;
+            let hint = MenuItem::with_id(app, "hint", format!("Quick menu: select a file, press {}", pretty(&wanted)), false, None::<&str>)?;
+            *app.state::<Keys>().hint.lock().unwrap() = Some(hint.clone());
             let auto = CheckMenuItem::with_id(app, "auto", "Start with Windows", true, app.autolaunch().is_enabled().unwrap_or(false), None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &hint, &auto, &quit])?;
             let auto_item = auto.clone();
             let mut tray = TrayIconBuilder::with_id("tray")
-                .tooltip("Free Ground (Ctrl+Alt+F for the quick menu)")
+                .tooltip(format!("Free Ground ({} for the quick menu)", pretty(&wanted)))
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, e| match e.id().as_ref() {

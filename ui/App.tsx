@@ -7,12 +7,14 @@ import { ToolPage } from "./ToolPage";
 import { App as NativeApp } from "@capacitor/app";
 import { backTarget, canBrowse } from "./allfiles";
 import { applyTheme, initialTheme, onDeviceThemeChange, switchTheme, type Theme } from "./theme";
+import { desktop } from "./desktop";
 
 // The reader brings pdf.js (~1.8 MB raw), so it loads only when someone opens it.
 const Viewer = lazy(() => import("./viewer/Viewer"));
 const Browse = lazy(() => import("./Browse")); // Android app only: browse the phone for documents
 const FileView = lazy(() => import("./viewer/FileView")); // everything that is not a PDF
 const Ring = lazy(() => import("./Ring")); // Windows app: the round quick menu window
+const QuickMenuIntro = lazy(() => import("./QuickMenuGuide").then((m) => ({ default: m.QuickMenuIntro }))); // Windows app: pop-up on opening
 
 // Tiny hash router: "#/tool/<id>" opens a tool, anything else is the home screen.
 const useHash = () => {
@@ -119,6 +121,7 @@ export function App() {
           </span>
         </div>
       </header>
+      {desktop && <Suspense fallback={null}><QuickMenuIntro /></Suspense>}
       <div className="page">
         {viewing ? (
           <Suspense fallback={<p className="muted">Loading the reader…</p>}><Viewer /></Suspense>

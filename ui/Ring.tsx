@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent as RKey } from "react"
 import { baseName, desktop } from "./desktop";
 import { Icon } from "./icons";
 import { menuFor, type MenuItem } from "./quickmenu";
+import { pretty } from "./shortcut";
 
 // The round quick menu (Windows app). First wheel: what to do (Read, Compress, Pages...). Picking a category turns the
 // same wheel into its choices. Every slice shows its name; the middle explains the slice under the pointer.
@@ -27,6 +28,8 @@ export default function Ring() {
   const [open, setOpen] = useState<MenuItem | null>(null); // the category being shown, or null for the first wheel
   const [hot, setHot] = useState(-1);
   const [shown, setShown] = useState(0); // bumps on every open, to replay the opening animation
+  const [keys, setKeys] = useState("ctrl+alt+f");
+  useEffect(() => { void desktop?.core.invoke<{ shortcut: string }>("get_shortcut").then((i) => setKeys(i.shortcut)); }, [shown]);
 
   const close = () => void desktop?.core.invoke("ring_close");
   const back = () => { setOpen(null); setHot(-1); };
@@ -60,7 +63,7 @@ export default function Ring() {
 
   const n = items.length, step = (2 * Math.PI) / Math.max(n, 1), rMid = (R_OUT + R_IN) / 2 + 4;
   const file = names.length === 1 ? names[0]! : `${names.length} files`;
-  const empty = !names.length ? "Select a file in File Explorer, then press Ctrl+Alt+F." : !n ? "Nothing to do with this kind of file yet." : "";
+  const empty = !names.length ? `Select a file in File Explorer, then press ${pretty(keys)}.` : !n ? "Nothing to do with this kind of file yet." : "";
 
   return (
     <div className="pie" key={`${shown}-${open?.label ?? ""}`} onMouseLeave={() => setHot(-1)}>
