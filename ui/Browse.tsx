@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { allFiles, base64ToBytes, canBrowse, lastFolder, markFromBrowse, rememberFolder, type Entry, type Listing } from "./allfiles";
+import { formatSize } from "./format";
+import { giveFiles } from "./handoff";
+import { extOf } from "./looks";
+import { VIEW_EXTS } from "./viewer/kinds";
+
+// "Browse this phone": a separate screen (Android app only) to find and open documents without the file manager.
+const join = (dir: string, name: string) => dir.replace(/\/$/, "") + "/" + name;
+const parentOf = (p: string) => p.slice(0, p.lastIndexOf("/")) || "/";
+const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+export default function Browse() {
+  useEffect(() => markFromBrowse(false), []);
+  const [granted, setGranted] = useState<boolean | null>(null);
+  const [list, setList] = useState<Listing | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [query, setQuery] = useState("");
+  const [all, setAll] = useState(false); // false = only files this app can open
+
+  const check = useCallback(() => allFiles.status().then((s) => setGranted(s.granted)).catch(() => setGranted(false)), []);
+  useEffect(() => {
+    void check();
+    const on = () => document.visibilityState === "visible" && void check(); // back from Android's settings screen
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, [check]);
+
+  const open = useCallback((path?: string) => {
+    setError(""); setQuery("");
+    allFiles.list({ path }).then((l) => { rememberFolder(l.path); setList(l); }).catch((e: Error) => setError(e.message || "This folder could not be opened."));
+  }, []);
+  useEffect(() => { if (granted) open(lastFolder); }, [granted, open]);
+
+  const openFile = async (dir: string, e: Entry) => {
+    setBusy(e.name); setError("");
+    try {
+      const { data } = await allFiles.read({ path: join(dir, e.name) });
+      giveFiles([new File([base64ToBytes(data) as Uint8Array<ArrayBuffer>], e.name, { lastModified: e.mtime })]);
+      markFromBrowse(true);
+      location.hash = "#/open";
+    } catch (err) {
+      setError((err as Error).message || "This file could not be opened.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const rows = useMemo(() => {
+    if (!list) return [];
+    const q = query.trim().toLowerCase();
+    return list.entries
+      .filter((e) => (!q || e.name.toLowerCase().includes(q)) && (e.dir || all || VIEW_EXTS.includes(extOf(e.name))))
+      .sort((a, b) => (a.dir !== b.dir ? (a.dir ? -1 : 1) : a.dir ? a.name.localeCompare(b.name) : b.mtime - a.mtime));
+  }, [list, query, all]);
+
+  if (!canBrowse) return <main><p className="empty">Browsing files is only in the Android app. Here, use Choose file or drop a file.</p></main>;
+  if (granted === null) return <main><p className="muted">Loading…</p></main>;
+
+  if (!granted) {
+    return (
+      <main>
+        <p className="display">Browse this phone.</p>
+        <p className="sub">Find a document right here, without going to the file manager.</p>
+        <ul className="promises">
+          <li>Android will ask you once to allow <strong>All files access</strong> for Free Ground.</li>
+          <li>The app only lists and reads files you tap. It never changes or deletes anything.</li>
+          <li>Free Ground has no internet permission, so nothing can leave this phone.</li>
+        </ul>
+        <button className="btn primary" onClick={() => void allFiles.request()}>Allow access</button>
+        <p className="muted">You can still open a single file with Choose file if you would rather not allow this.</p>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <p className="display">Browse this phone.</p>
+      <p className="muted" aria-live="polite">{list ? list.path.replace(/^\/storage\/emulated\/0/, "Phone storage") : "Loading…"}</p>
+      <div className="row browse-nav">
+        <button className="btn" onClick={() => list && open(parentOf(list.path))} disabled={!list || list.atRoot}>← Up</button>
+        <button className="btn" onClick={() => open()} disabled={!list || list.atRoot}>Storage</button>
+        <button className="btn" onClick={() => open("/storage/emulated/0/Download")}>Downloads</button>
+        <button className="btn" onClick={() => open("/storage/emulated/0/Documents")}>Documents</button>
+      </div>
+      <input className="text" type="search" placeholder="Search in this folder" aria-label="Search in this folder" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <label className="check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show every file, not just ones Free Ground can open</label>
+      {error && <p className="notice narrow" role="alert">{error}</p>}
+      {list && !list.readable && <p className="notice narrow">Android keeps this folder closed to all apps.</p>}
+      <ul className="browse-list">
+        {rows.map((e) => (
+          <li key={e.name}>
+            <button className="browse-row" disabled={busy !== ""} onClick={() => (e.dir ? open(join(list!.path, e.name)) : void openFile(list!.path, e))}>
+              <span aria-hidden="true">{e.dir ? "📁" : "📄"}</span>
+              <span className="browse-name">{e.name}</span>
+              <span className="muted browse-meta">{busy === e.name ? "Opening…" : e.dir ? "" : `${formatSize(e.size)} · ${when(e.mtime)}`}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {list && list.readable && rows.length === 0 && <p className="empty">{query ? "Nothing matches." : "No documents here."}</p>}
+    </main>
+  );
+}

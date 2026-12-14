@@ -356,6 +356,7 @@ Owner should be able to answer these. Rationale already decided is filled in; th
 | 2026-12-14 | Project scaffolded (section 10): Vite + React + TypeScript, registry, home, tool page, worker, naming, Merge PDF (Beta). 18 tests pass |
 | 2026-12-14 | Word and Excel now look like Word (white pages) and Excel (cell grid, column letters, tabs, formats). Own readers replace mammoth and read-excel-file (both removed). Simple edits: Word text, new paragraph (Enter), delete, spacing; Excel cell values. Saving rewrites only the touched XML parts; mixed formatting inside an edited paragraph is flattened to its first run; Excel formulas recalculate when opened in Excel |
 | 2026-12-14 | Push to github.com/SuBHo086/Free-Ground (public, no LICENSE yet). Android app via Capacitor (no INTERNET permission, save via Share sheet). Windows app via Tauri + Inno Setup installer script (installer/free-ground.iss). Dev-server fix: fg-font loader also in main plugins |
+| 2026-12-14 | Android "Browse this phone": separate screen (#/browse) and home section, after the user allows All files access once (MANAGE_EXTERNAL_STORAGE; fine for sideloaded APK, not Play Store). Read-only custom plugin AllFilesPlugin.java lists shared storage and reads files up to 60 MB. Still no INTERNET permission. Android Back steps through screens. Phone app skips the service worker (a cache kept old versions alive after updates). Website: static page in site/ on Vercel (free-ground.vercel.app), downloads from GitHub Releases at fixed names |
 
 ---
 

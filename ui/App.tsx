@@ -4,10 +4,13 @@ import { Home } from "./Home";
 import { Settings } from "./Settings";
 import { About } from "./About";
 import { ToolPage } from "./ToolPage";
+import { App as NativeApp } from "@capacitor/app";
+import { backTarget, canBrowse } from "./allfiles";
 import { applyTheme, initialTheme, onDeviceThemeChange, switchTheme, type Theme } from "./theme";
 
 // The reader brings pdf.js (~1.8 MB raw), so it loads only when someone opens it.
 const Viewer = lazy(() => import("./viewer/Viewer"));
+const Browse = lazy(() => import("./Browse")); // Android app only: browse the phone for documents
 const FileView = lazy(() => import("./viewer/FileView")); // everything that is not a PDF
 
 // Tiny hash router: "#/tool/<id>" opens a tool, anything else is the home screen.
@@ -26,7 +29,7 @@ const useHash = () => {
 
 // True only once the service worker has finished storing the app for offline use.
 const useOfflineReady = () => {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(canBrowse); // the phone app is always offline-ready
   useEffect(() => {
     if ("serviceWorker" in navigator && import.meta.env.PROD) navigator.serviceWorker.ready.then(() => setReady(true));
   }, []);
@@ -81,12 +84,22 @@ function ThemeButton() {
 
 export function App() {
   const hash = useHash();
+  // Android Back: step back through the app screens (home leaves the app), instead of closing it from deep inside.
+  useEffect(() => {
+    if (!canBrowse) return;
+    const h = NativeApp.addListener("backButton", () => {
+      const to = backTarget(location.hash);
+      if (to) location.hash = to; else void NativeApp.exitApp();
+    });
+    return () => void h.then((x) => x.remove());
+  }, []);
   const offlineReady = useOfflineReady();
   const id = hash.startsWith("#/tool/") ? decodeURIComponent(hash.slice(7)) : null;
   const found = id ? getTool(id) : undefined;
   const tool = found?.hidden ? undefined : found; // a hidden tool has no page of its own
   const viewing = hash === "#/view";
   const opening = hash === "#/open";
+  const browsing = hash === "#/browse";
   const settings = hash === "#/settings";
   const about = hash === "#/about";
   return (
@@ -95,7 +108,7 @@ export function App() {
         <div className="top-in">
           <a className="brand" href="#/"><img className="logo" src="icons/icon-192.png" alt="" width="28" height="28" />Free Ground</a>
           <span className="top-sep" aria-hidden="true" />
-          <span className="top-where">{viewing ? "Reader" : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : "All tools"}</span>
+          <span className="top-where">{viewing ? "Reader" : browsing ? "Browse this phone" : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : "All tools"}</span>
           <span className="top-right">
             <span className={`dot${offlineReady ? " on" : ""}`} aria-hidden="true" title={offlineReady ? "Works offline" : "On this device"} />
             <span className="top-status">{offlineReady ? "Works offline" : "On this device"}</span>
@@ -107,6 +120,8 @@ export function App() {
       <div className="page">
         {viewing ? (
           <Suspense fallback={<p className="muted">Loading the reader…</p>}><Viewer /></Suspense>
+        ) : browsing ? (
+          <Suspense fallback={<p className="muted">Loading…</p>}><Browse /></Suspense>
         ) : opening ? (
           <Suspense fallback={<p className="muted">Loading…</p>}><FileView /></Suspense>
         ) : settings ? (

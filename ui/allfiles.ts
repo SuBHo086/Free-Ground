@@ -1,0 +1,34 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+// Android only: browse the phone's shared storage after the user allows "All files access" once (android/.../AllFilesPlugin.java).
+export interface Entry { name: string; dir: boolean; size: number; mtime: number }
+export interface Listing { path: string; atRoot: boolean; readable: boolean; entries: Entry[] }
+interface AllFilesPlugin {
+  status(): Promise<{ granted: boolean; root: string }>;
+  request(): Promise<void>;
+  list(o: { path?: string }): Promise<Listing>;
+  read(o: { path: string }): Promise<{ data: string }>;
+}
+
+export const canBrowse = Capacitor.isNativePlatform();
+export const allFiles = registerPlugin<AllFilesPlugin>("AllFiles");
+
+export function base64ToBytes(b64: string): Uint8Array {
+  const s = atob(b64);
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+
+// Where "Back" should go after opening a file from the Browse screen (Android's Back button, see App.tsx).
+let cameFromBrowse = false;
+export const markFromBrowse = (v: boolean) => void (cameFromBrowse = v);
+export const backTarget = (hash: string): string | null => {
+  if (hash === "" || hash === "#/" || hash === "#") return null; // home: Back leaves the app
+  if ((hash === "#/open" || hash === "#/view") && cameFromBrowse) return "#/browse";
+  return "#/";
+};
+
+// The folder last shown, so Back from a document lands where you were (memory only, forgotten when the app closes).
+export let lastFolder: string | undefined;
+export const rememberFolder = (p: string) => void (lastFolder = p);

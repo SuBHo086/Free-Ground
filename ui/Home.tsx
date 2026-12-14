@@ -6,6 +6,7 @@ import { formatSize } from "./format";
 import { giveFiles } from "./handoff";
 import { categoryOf, extOf, toolIcon, toolsFor } from "./looks";
 import { VIEW_EXTS } from "./viewer/kinds";
+import { canBrowse } from "./allfiles";
 
 // The reader is not a file-to-file tool, so it is not in the registry; this card only shows it on the home grid.
 const READER: ToolMeta = {
@@ -69,6 +70,19 @@ export function Home({ notFound }: { notFound: boolean }) {
       <p className="display">Start with a file.</p>
       <p className="sub">Merge, split, convert and tidy documents. Everything happens on this device.</p>
       <DropZone hero accept={ALL_ACCEPT} multiple onFiles={onFiles} />
+
+      {canBrowse && (
+        <section className="home-phone" aria-label="On this phone">
+          <div className="libhead"><h2>On this phone</h2></div>
+          <a className="card" href="#/browse">
+            <span className="ticon" aria-hidden="true">📁</span>
+            <span>
+              <span className="card-title">Browse this phone</span>
+              <span className="card-desc">Find your documents here. Allow access once, no file manager needed.</span>
+            </span>
+          </a>
+        </section>
+      )}
 
       {dropped.length > 0 && (
         <section aria-label="Tools for your file" aria-live="polite">

@@ -4,12 +4,17 @@ import { App } from "./App";
 import "./styles.css";
 import { applyTheme, initialTheme } from "./theme";
 import { applyAccent, storedAccent } from "./accent";
+import { canBrowse as inNativeApp } from "./allfiles";
 
 applyAccent(storedAccent());
 applyTheme(initialTheme()); // before the first paint, so the page does not flash the wrong colours
 
 // Offline support (production builds only; the dev server must not be cached).
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
+if (inNativeApp && "serviceWorker" in navigator) {
+  // The phone app already holds every file inside the app, so a cache would only keep an old version alive after an update.
+  void navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => void r.unregister()));
+  void caches?.keys().then((ks) => ks.forEach((k) => void caches.delete(k)));
+} else if ("serviceWorker" in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register("./sw.js").catch(() => {
     /* no offline support in this browser or context; the app still works online */
   });
