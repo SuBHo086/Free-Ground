@@ -13,3 +13,5 @@ spikes/**/*.err
 .claude/settings.local.json
 *.local
 .env*
+
+release/
