@@ -53,8 +53,7 @@ a { color: var(--accent); }
 .top { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--line); }
 .top-in { max-width: 1040px; margin: 0 auto; padding: 0 16px; height: 56px; display: flex; align-items: center; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 700; font-size: 1.05rem; min-height: 44px; }
-.logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
-.logo::after { content: ""; width: 11px; height: 14px; background: var(--accent-fg); border-radius: 2px; }
+.logo { width: 28px; height: 28px; border-radius: 8px; display: block; }
 .top-sep { width: 1px; height: 20px; background: var(--line); }
 .top-where { color: var(--muted); font-size: 0.92rem; }
 .top-right { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }

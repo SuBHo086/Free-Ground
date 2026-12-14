@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 
 interface Props {
   accept: string[];
@@ -40,7 +41,8 @@ export function DropZone({ accept, multiple, onFiles, hero }: Props) {
           type="file"
           className="vh"
           multiple={multiple}
-          accept={accept.join(",")}
+          // Android pickers hide files whose type they cannot map from an extension: show everything there, unsupported files get a clear message anyway.
+          accept={Capacitor.isNativePlatform() ? undefined : accept.join(",")}
           onChange={(e) => { onFiles(Array.from(e.target.files ?? [])); e.target.value = ""; }}
         />
       </label>

@@ -93,7 +93,7 @@ export function App() {
     <>
       <header className="top">
         <div className="top-in">
-          <a className="brand" href="#/"><span className="logo" aria-hidden="true" />Free Ground</a>
+          <a className="brand" href="#/"><img className="logo" src="icons/icon-192.png" alt="" width="28" height="28" />Free Ground</a>
           <span className="top-sep" aria-hidden="true" />
           <span className="top-where">{viewing ? "Reader" : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : "All tools"}</span>
           <span className="top-right">
