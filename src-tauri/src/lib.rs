@@ -11,6 +11,12 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 const SHORTCUT: &str = "ctrl+alt+f";
+/// Where both windows keep their web storage. A new folder name leaves behind the offline cache of versions up to
+/// 0.1.0, which otherwise kept serving the old screens after an update.
+fn web_data(app: &AppHandle) -> std::path::PathBuf {
+    app.path().app_local_data_dir().unwrap_or_default().join("web-2")
+}
+
 const RING: f64 = 460.0; // size of the round menu window, in screen points
 
 /// The files picked with the shortcut. Only these may be read by the app (see read_picked).
@@ -54,6 +60,7 @@ fn open_ring(app: &AppHandle) {
             .always_on_top(true)
             .skip_taskbar(true)
             .visible(false)
+            .data_directory(web_data(app))
             .build()
         {
             Ok(w) => w,
@@ -128,6 +135,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![ring_files, ring_close, ring_pick, read_picked])
         .setup(|app| {
             let handle = app.handle().clone();
+            // The main window is made here (not from the config alone) so it can use the fresh storage folder.
+            if let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == "main") {
+                WebviewWindowBuilder::from_config(&handle, cfg)?.data_directory(web_data(&handle)).build()?;
+            }
             // If another program already uses Ctrl+Alt+F, the app still starts; only the quick menu is missing.
             let _ = app.global_shortcut().register(SHORTCUT);
 

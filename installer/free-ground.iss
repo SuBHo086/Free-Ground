@@ -19,6 +19,11 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
+; Free Ground keeps running near the clock (for Ctrl+Alt+F). Close it before installing over it, and do not ask
+; about an existing folder: installing over an older copy is the normal update.
+CloseApplications=force
+RestartApplications=no
+DirExistsWarning=no
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
@@ -32,3 +37,26 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\free-ground.exe"; Tasks: desk
 
 [Run]
 Filename: "{app}\free-ground.exe"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+; Stop the copy running near the clock first, or Windows keeps its file and the folder stays behind.
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM free-ground.exe"; Flags: runhidden; RunOnceId: "StopFreeGround"
+
+[UninstallDelete]
+; Everything the app left: its folder, and its web storage (settings, caches) under the user's local app data.
+Type: filesandordirs; Name: "{app}"
+Type: filesandordirs; Name: "{localappdata}\com.freeground.app"
+
+[Registry]
+; "Start with Windows" (set from the app's tray menu) is removed with the app.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Free Ground"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "Free Ground"; Flags: uninsdeletevalue dontcreatekey
+
+[Code]
+// Installing over a running copy: stop it so its file can be replaced (CloseApplications covers most cases; this covers the rest).
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM free-ground.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;

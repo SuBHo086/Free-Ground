@@ -20,7 +20,8 @@
         "resizable": true,
         "fullscreen": false,
         "label": "main",
-        "visible": false
+        "visible": false,
+        "create": false
       }
     ],
     "security": {
