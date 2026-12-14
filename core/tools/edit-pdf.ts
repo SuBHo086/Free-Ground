@@ -1,5 +1,5 @@
 import { BlendMode, degrees, PDFFont, rgb, StandardFonts } from "@cantoo/pdf-lib";
-import { LINE_HEIGHT, validateMarks, wrapText, type TextMark } from "../edit-ops";
+import { LINE_HEIGHT, validateMarks, wrapText, type ReplaceMark, type TextMark } from "../edit-ops";
 import { fontFile, fontInfo, styleFor } from "../font-list";
 import { woffToSfnt } from "../woff";
 import type { ToolRun } from "../types";
@@ -24,7 +24,7 @@ export const BASELINE: Record<string, number> = { helvetica: 0.95, times: 0.94, 
 export const baselineOf = (ascent: number, descent: number, unitsPerEm: number) => (LINE_HEIGHT - (ascent - descent) / unitsPerEm) / 2 + ascent / unitsPerEm;
 
 const colorOf = (hex: string) => rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
-const fontIndex = (m: TextMark) => (m.bold && m.italic ? 3 : m.bold ? 1 : m.italic ? 2 : 0);
+const fontIndex = (m: { bold?: boolean; italic?: boolean }) => (m.bold && m.italic ? 3 : m.bold ? 1 : m.italic ? 2 : 0);
 
 export const run: ToolRun = async (files, options, ctx) => {
   const input = files[0]!;
@@ -34,7 +34,7 @@ export const run: ToolRun = async (files, options, ctx) => {
 
   const fonts = new Map<string, { font: PDFFont; baseline: number }>();
   let fontkitReady = false;
-  const fontFor = async (m: TextMark) => {
+  const fontFor = async (m: TextMark | ReplaceMark) => {
     const info = fontInfo(m.font)!;
     if (info.builtIn) {
       const name = FONT[m.font]![fontIndex(m)]!;
@@ -62,7 +62,18 @@ export const run: ToolRun = async (files, options, ctx) => {
     const page = pages[m.page - 1]!;
     const f = visualFrame(page);
     const turn = degrees(f.rotate);
-    if (m.t === "text") {
+    if (m.t === "replace") {
+      // shortcut: the old words are painted over, not yet taken out of the file; step 3 of word editing removes them.
+      const p = f.at(m.x, f.height - (m.y + m.h));
+      page.drawRectangle({ x: p.x, y: p.y, width: m.w, height: m.h, color: colorOf(m.bg), rotate: turn, borderWidth: 0 });
+      if (m.text.trim()) {
+        anyText = true;
+        const { font } = await fontFor(m);
+        checkLatin(font, m.text, "A changed word");
+        const q = f.at(m.x, f.height - m.base);
+        page.drawText(m.text, { x: q.x, y: q.y, size: m.size, font, color: colorOf(m.color), rotate: turn });
+      }
+    } else if (m.t === "text") {
       if (!m.text.trim()) continue; // an empty box draws nothing
       anyText = true;
       const { font, baseline } = await fontFor(m);
@@ -89,6 +100,6 @@ export const run: ToolRun = async (files, options, ctx) => {
     name: pdfName(input.name),
     data: await doc.save(),
     mime: "application/pdf",
-    note: anyText ? "Text you added uses standard fonts (Helvetica, Times or Courier), so it may look different from the original font." : undefined,
+    note: anyText ? "New text uses the closest font in the app, which may look a little different from the original." : undefined,
   }];
 };

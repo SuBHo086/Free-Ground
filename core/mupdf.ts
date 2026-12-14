@@ -22,6 +22,7 @@ export function loadMupdf(): Promise<typeof MuPDF> {
 export interface Word {
   text: string;
   box: [number, number, number, number]; // x0, y0, x1, y1
+  base: number; // where the letters sit (baseline), from the top
   size: number;
   color: string; // #rrggbb
   font: string; // the PDF's own font name
@@ -38,8 +39,9 @@ export function colorHex(c: number[]): string {
   return `#${hex(c[0] ?? 0)}${hex(c[1] ?? 0)}${hex(c[2] ?? 0)}`;
 }
 
-/** The words of one page, with where they are and how they look. */
+/** The words of one page, with where they are and how they look. Positions start at the page's visible top-left. */
 export function pageWords(page: MuPDF.Page): Word[] {
+  const [ox, oy] = page.getBounds();
   const words: Word[] = [];
   let cur: Word | null = null;
   const end = () => { if (cur?.text.trim()) words.push(cur); cur = null; };
@@ -48,12 +50,12 @@ export function pageWords(page: MuPDF.Page): Word[] {
     st.walk({
       beginLine: end,
       endLine: end,
-      onChar(c, _origin, font, size, quad, color) {
+      onChar(c, origin, font, size, quad, color) {
         if (/\s/.test(c)) return end();
         const xs = [quad[0], quad[2], quad[4], quad[6]], ys = [quad[1], quad[3], quad[5], quad[7]];
         const b: Word["box"] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
         if (!cur) {
-          cur = { text: "", box: b, size, color: colorHex(color as number[]), font: font.getName(), bold: font.isBold(), italic: font.isItalic(), serif: font.isSerif(), mono: font.isMono() };
+          cur = { text: "", box: b, base: origin[1], size, color: colorHex(color as number[]), font: font.getName(), bold: font.isBold(), italic: font.isItalic(), serif: font.isSerif(), mono: font.isMono() };
         }
         cur.text += c;
         cur.box = [Math.min(cur.box[0], b[0]), Math.min(cur.box[1], b[1]), Math.max(cur.box[2], b[2]), Math.max(cur.box[3], b[3])];
@@ -63,5 +65,6 @@ export function pageWords(page: MuPDF.Page): Word[] {
   } finally {
     st.destroy();
   }
+  if (ox || oy) for (const w of words) { w.box = [w.box[0] - ox, w.box[1] - oy, w.box[2] - ox, w.box[3] - oy]; w.base -= oy; }
   return words;
 }

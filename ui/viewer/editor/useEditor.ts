@@ -3,8 +3,14 @@ import type { FontFamily, Mark } from "../../../core/edit-ops";
 import { runTool } from "../../../core/run";
 import { saveWithPrefs } from "../../saveAs";
 import { useHistory } from "./history";
+import { startMupdf, type MupdfClient } from "../../../core/mupdf-client";
+import type { Word } from "../../../core/mupdf";
 
-export type Tool = "select" | "text" | "cover" | "highlight";
+export type Tool = "select" | "words" | "text" | "cover" | "highlight";
+/** The words of one page for the Edit words tool: still loading, ready, or failed. */
+export type PageWords = { state: "loading" } | { state: "ready"; words: Word[] } | { state: "error"; message: string };
+/** The words being changed in the edit box: a new change (page + word range) or an existing one (markId). */
+export interface WordEdit { page: number; from: number; to: number; markId?: string; text: string }
 export type EMark = Mark & { id: string };
 export type NewMark = Mark extends infer M ? (M extends Mark ? Omit<M, "id"> : never) : never;
 export interface Patch { x?: number; y?: number; w?: number; h?: number; text?: string; size?: number; color?: string; font?: FontFamily; bold?: boolean; italic?: boolean }
@@ -24,6 +30,27 @@ export function useEditor(file: File | null) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const saved = useRef<EMark[]>(h.value); // the marks as they were when last saved
+  // Edit words: MuPDF reads each page's words, once, the first time the tool is used on this file.
+  const engine = useRef<{ client: MupdfClient; ready: Promise<unknown> } | null>(null);
+  const [pageWords, setPageWords] = useState<Map<number, PageWords>>(new Map());
+  const [wordEdit, setWordEdit] = useState<WordEdit | null>(null);
+  const stopEngine = useCallback(() => { engine.current?.client.close(); engine.current = null; setPageWords(new Map()); setWordEdit(null); }, []);
+  const loadWords = useCallback((page: number) => {
+    if (!file) return;
+    setPageWords((m) => {
+      if (m.has(page)) return m;
+      if (!engine.current) {
+        const client = startMupdf();
+        engine.current = { client, ready: file.arrayBuffer().then((b) => client.open(new Uint8Array(b))) };
+      }
+      const e = engine.current;
+      void e.ready.then(() => e.client.words(page)).then(
+        (r) => setPageWords((n) => new Map(n).set(page, { state: "ready", words: r.words })),
+        (err: Error) => setPageWords((n) => new Map(n).set(page, { state: "error", message: err.message })),
+      );
+      return new Map(m).set(page, { state: "loading" });
+    });
+  }, [file]);
   const marks = h.value;
   const dirty = marks.length > 0 && marks !== saved.current;
 
@@ -63,13 +90,15 @@ export function useEditor(file: File | null) {
   }, [resetH, getMarks]);
 
   // A different file: start clean.
-  useEffect(() => { reset(); setActive(false); }, [file, reset]);
+  useEffect(() => { reset(); setActive(false); stopEngine(); }, [file, reset, stopEngine]);
+  useEffect(() => stopEngine, [stopEngine]); // close the engine when the reader closes
 
   /** Leave edit mode. Asks first if there are unsaved changes. */
   const exit = useCallback((): boolean => {
     if (dirty && !window.confirm("Leave without saving? Your changes will be lost.")) return false;
     reset();
     setActive(false);
+    stopEngine();
     return true;
   }, [dirty, reset]);
 
@@ -104,12 +133,12 @@ export function useEditor(file: File | null) {
         e.preventDefault();
         remove(selectedId);
       } else if (k === "escape" && !typing(e.target)) {
-        if (tool !== "select") setTool("select"); else select(null);
+        if (wordEdit) setWordEdit(null); else if (tool !== "select") setTool("select"); else select(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, selectedId, tool, undo, redo, remove]);
+  }, [active, selectedId, tool, undo, redo, remove, wordEdit]);
 
   // Warn before closing the tab with unsaved changes.
   useEffect(() => {
@@ -123,6 +152,7 @@ export function useEditor(file: File | null) {
     active, setActive, tool, setTool, marks, selectedId, select, editingId, setEditing,
     add, update, remove, beginGesture, undo, redo, canUndo: h.canUndo, canRedo: h.canRedo,
     save, saving, message, dirty, exit,
+    pageWords, loadWords, wordEdit, setWordEdit,
   };
 }
 export type Editor = ReturnType<typeof useEditor>;

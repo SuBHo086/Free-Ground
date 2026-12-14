@@ -13,7 +13,12 @@ interface Box { id?: string; page: number; x: number; y: number; w: number }
 export type TextMark = Box & { t: "text"; text: string; size: number; color: string; font: FontFamily; bold?: boolean; italic?: boolean };
 export type CoverMark = Box & { t: "cover"; h: number; color: string };
 export type HighlightMark = Box & { t: "highlight"; h: number; color: string };
-export type Mark = TextMark | CoverMark | HighlightMark;
+/**
+ * Words changed in place: the old words' box (x, y, w, h) is cleared and the new text is written on the old baseline
+ * ("base", from the top) in the closest font. "bg" is the paper colour used to clear it.
+ */
+export type ReplaceMark = Box & { t: "replace"; h: number; base: number; text: string; original: string; size: number; color: string; bg: string; font: FontFamily; bold?: boolean; italic?: boolean };
+export type Mark = TextMark | CoverMark | HighlightMark | ReplaceMark;
 
 /** Space between lines of a text box, as a multiple of the font size. The editor preview uses the same number. */
 export const LINE_HEIGHT = 1.2;
@@ -26,11 +31,16 @@ export function validateMarks(raw: unknown, pageCount: number): Mark[] {
   for (const m of raw as Record<string, unknown>[]) {
     const bad = (what: string) => new Error(`A change could not be used (${what}). Please remove it and add it again.`);
     if (!m || typeof m !== "object") throw bad("not a change");
-    if (m.t !== "text" && m.t !== "cover" && m.t !== "highlight") throw bad("unknown kind");
+    if (m.t !== "text" && m.t !== "cover" && m.t !== "highlight" && m.t !== "replace") throw bad("unknown kind");
     if (!Number.isInteger(m.page) || (m.page as number) < 1 || (m.page as number) > pageCount) throw bad("page number");
     if (!num(m.x, -20000, 20000) || !num(m.y, -20000, 20000) || !num(m.w, 0.1, 20000)) throw bad("position or width");
     if (typeof m.color !== "string" || !/^#[0-9a-f]{6}$/i.test(m.color)) throw bad("colour");
-    if (m.t === "text") {
+    if (m.t === "replace") {
+      if (typeof m.text !== "string" || m.text.length > 5000 || typeof m.original !== "string") throw bad("text is too long");
+      if (!num(m.size, 1, 300) || !num(m.h, 0.1, 20000) || !num(m.base, -20000, 20000)) throw bad("text size");
+      if (typeof m.bg !== "string" || !/^#[0-9a-f]{6}$/i.test(m.bg)) throw bad("colour");
+      if (typeof m.font !== "string" || !fontInfo(m.font)) throw bad("font");
+    } else if (m.t === "text") {
       if (typeof m.text !== "string" || m.text.length > 5000) throw bad("text is too long");
       if (!num(m.size, 4, 300)) throw bad("text size");
       if (typeof m.font !== "string" || !fontInfo(m.font)) throw bad("font");

@@ -3,6 +3,7 @@ import { Icon } from "../../icons";
 
 const TOOLS: { id: Tool; label: string; icon: string; hint: string }[] = [
   { id: "select", label: "Select", icon: "pointer", hint: "Click a change to select, move or resize it. Double-click text to edit it." },
+  { id: "words", label: "Edit words", icon: "pencil", hint: "Tap a word to change it. With a mouse, drag across words on one line." },
   { id: "text", label: "Text", icon: "type", hint: "Click on the page, or drag a box, then type." },
   { id: "cover", label: "Cover", icon: "box", hint: "Drag over something to cover it with a patch." },
   { id: "highlight", label: "Highlight", icon: "marker", hint: "Drag over words to highlight them." },

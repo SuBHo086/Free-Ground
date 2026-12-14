@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { LINE_HEIGHT } from "../../../core/edit-ops";
 import { fontInfo, styleFor } from "../../../core/font-list";
 import { cssFamily, useFaces } from "./fontface";
+import { WordLayer } from "./WordLayer";
 import type { EMark, Editor } from "./useEditor";
 
 // The marks of one page, drawn over the page, and the pointer handling to create, move, resize and type them.
@@ -18,8 +19,8 @@ function MarkView({ m, editor, geo }: { m: EMark; editor: Editor; geo: Geo }) {
   const box = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const drag = useRef<Drag | null>(null);
-  const info = m.t === "text" ? fontInfo(m.font) : undefined;
-  useFaces(m.t === "text" && info ? [[m.font, styleFor(info, !!m.bold, !!m.italic)]] : []); // re-draws once the font file is in
+  const info = m.t === "text" || m.t === "replace" ? fontInfo(m.font) : undefined;
+  useFaces((m.t === "text" || m.t === "replace") && info ? [[m.font, styleFor(info, !!m.bold, !!m.italic)]] : []); // re-draws once the font file is in
   const selected = editor.selectedId === m.id;
   const editing = editor.editingId === m.id;
   const interactive = editor.tool === "select";
@@ -35,9 +36,11 @@ function MarkView({ m, editor, geo }: { m: EMark; editor: Editor; geo: Geo }) {
   useEffect(() => { if (editing) area.current?.focus(); }, [editing]);
 
   const down = (e: PointerEvent, kind: Drag["kind"]) => {
+    if (m.t === "replace" && editor.tool === "words") { e.stopPropagation(); editor.select(m.id); editor.setWordEdit({ page: m.page, from: 0, to: 0, markId: m.id, text: m.text }); return; }
     if (!interactive || editing) return;
     e.stopPropagation();
     editor.select(m.id);
+    if (m.t === "replace") return; // changed words stay where the old words were
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     drag.current = { kind, sx: e.clientX, sy: e.clientY, ox: m.x, oy: m.y, ow: m.w, oh: heightPt(), end: editor.beginGesture() };
   };
@@ -53,13 +56,14 @@ function MarkView({ m, editor, geo }: { m: EMark; editor: Editor; geo: Geo }) {
   const style: CSSProperties = { left: m.x * scale, top: m.y * scale, width: m.w * scale };
   if (m.t !== "text") style.height = m.h * scale;
   if (m.t === "cover") style.background = m.color;
+  if (m.t === "replace") style.background = m.bg;
   if (m.t === "highlight") { style.background = m.color; style.opacity = 0.4; style.mixBlendMode = "multiply"; }
 
   const textStyle: CSSProperties | undefined = m.t === "text"
     ? { font: "inherit", fontFamily: cssFamily(m.font), fontSize: m.size * scale, lineHeight: LINE_HEIGHT, color: m.color, fontWeight: m.bold ? 700 : 400, fontStyle: m.italic ? "italic" : "normal", fontSynthesis: "none" }
     : undefined;
 
-  const label = m.t === "text" ? "Text box" : m.t === "cover" ? "Cover patch" : "Highlight";
+  const label = m.t === "text" ? "Text box" : m.t === "cover" ? "Cover patch" : m.t === "replace" ? `Changed words: ${m.text || "removed"}` : "Highlight";
   return (
     <div
       ref={box}
@@ -72,7 +76,10 @@ function MarkView({ m, editor, geo }: { m: EMark; editor: Editor; geo: Geo }) {
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
-      onDoubleClick={() => { if (m.t === "text" && interactive) { editor.select(m.id); editor.setEditing(m.id); } }}
+      onDoubleClick={() => {
+        if (m.t === "text" && interactive) { editor.select(m.id); editor.setEditing(m.id); }
+        if (m.t === "replace") editor.setWordEdit({ page: m.page, from: 0, to: 0, markId: m.id, text: m.text });
+      }}
       onKeyDown={(e) => { if (e.key === "Enter" && m.t === "text" && e.target === e.currentTarget) editor.setEditing(m.id); }}
     >
       {m.t === "text" && (editing ? (
@@ -92,7 +99,13 @@ function MarkView({ m, editor, geo }: { m: EMark; editor: Editor; geo: Geo }) {
       ) : (
         <div className="ed-words" style={textStyle}>{m.text || " "}</div>
       ))}
-      {selected && interactive && !editing && (
+      {m.t === "replace" && (
+        // SVG text sits on its baseline, exactly like the saved PDF draws it.
+        <svg className="ed-rep" aria-hidden="true">
+          <text x={0} y={(m.base - m.y) * scale} fill={m.color} style={{ fontFamily: cssFamily(m.font), fontSize: m.size * scale, fontWeight: m.bold ? 700 : 400, fontStyle: m.italic ? "italic" : "normal", fontSynthesis: "none" }}>{m.text}</text>
+        </svg>
+      )}
+      {selected && interactive && !editing && m.t !== "replace" && (
         <span
           className="ed-handle"
           aria-hidden="true"
@@ -120,8 +133,8 @@ export function EditPage({ editor, page, geo }: { editor: Editor; page: number; 
   const rect = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
 
   const down = (e: PointerEvent) => {
-    if (editor.tool === "select") {
-      if (e.target === e.currentTarget) { editor.select(null); editor.setEditing(null); }
+    if (editor.tool === "select" || editor.tool === "words") {
+      if (e.target === e.currentTarget) { editor.select(null); editor.setEditing(null); editor.setWordEdit(null); }
       return;
     }
     e.preventDefault();
@@ -141,7 +154,7 @@ export function EditPage({ editor, page, geo }: { editor: Editor; page: number; 
       const id = editor.add({ t: "text", page, x: clamp(r.x, 0, Math.max(0, ptW - w)), y: r.y, w, text: "", size: 14, color: "#000000", font: "helvetica" });
       editor.setEditing(id);
       editor.setTool("select");
-    } else if (editor.tool !== "select" && r.w >= 4 && r.h >= 4) {
+    } else if ((editor.tool === "cover" || editor.tool === "highlight") && r.w >= 4 && r.h >= 4) {
       editor.add({ t: editor.tool, page, x: r.x, y: r.y, w: r.w, h: r.h, color: editor.tool === "cover" ? "#ffffff" : "#ffeb3b" });
       editor.setTool("select");
     }
@@ -151,13 +164,14 @@ export function EditPage({ editor, page, geo }: { editor: Editor; page: number; 
     <div
       ref={layer}
       className={`ed-layer tool-${editor.tool}`}
-      style={{ touchAction: editor.tool === "select" ? "pan-x pan-y pinch-zoom" : "none" }}
+      style={{ touchAction: editor.tool === "select" || editor.tool === "words" ? "pan-x pan-y pinch-zoom" : "none" }}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={() => { start.current = null; setDraft(null); }}
     >
       {editor.marks.filter((m) => m.page === page).map((m) => <MarkView key={m.id} m={m} editor={editor} geo={geo} />)}
+      {editor.tool === "words" && <WordLayer editor={editor} page={page} geo={geo} />}
       {draft && <div className={`ed-draft ed-draft-${editor.tool}`} style={{ left: draft.x * scale, top: draft.y * scale, width: draft.w * scale, height: draft.h * scale }} />}
     </div>
   );

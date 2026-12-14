@@ -72,10 +72,18 @@ describe("edit-pdf", () => {
     const [out] = await call(await samplePdf(), styles);
     expect((await PDFDocument.load(out!.data)).getPageCount()).toBe(2);
   });
-  it("says standard fonts are used, only when text was added", async () => {
+  it("mentions the closest font, only when text was added", async () => {
     const src = await samplePdf();
-    expect((await call(src, marks))[0]!.note).toMatch(/standard fonts/);
+    expect((await call(src, marks))[0]!.note).toMatch(/closest font/);
     expect((await call(src, [marks[0]!]))[0]!.note).toBeUndefined();
+  });
+  it("saves changed words: clears the old box and writes the new text on the old baseline", async () => {
+    const rep: Mark = { t: "replace", page: 1, x: 40, y: 86, w: 100, h: 18, base: 100, text: "New words", original: "Original words", size: 14, color: "#000000", bg: "#ffffff", font: "helvetica" };
+    const out = await call(await samplePdf(), [rep]);
+    const back = await PDFDocument.load(out[0]!.data);
+    expect(back.getPageCount()).toBe(2);
+    await expect(call(await samplePdf(), [{ ...rep, bg: "white" }])).rejects.toThrow(/colour/);
+    await expect(call(await samplePdf(), [{ ...rep, text: "₹ 500" }])).rejects.toThrow(/English letters/);
   });
   it("refuses letters the built-in fonts cannot draw, with a plain message", async () => {
     const hindi: Mark = { t: "text", page: 1, x: 10, y: 10, w: 100, text: "नमस्ते", size: 12, color: "#000000", font: "helvetica" };

@@ -76,6 +76,24 @@ export function EditPanel({ editor }: { editor: Editor }) {
 
       {!m && <p className="muted pv-details">Pick a tool above, then click or drag on a page. To change something, use Select and click it.</p>}
 
+      {m?.t === "replace" && (
+        <div className="ed-props">
+          <h3 className="pv-h">Changed words</h3>
+          <p className="pv-details"><span className="muted">Was:</span> {m.original}<br /><span className="muted">Now:</span> {m.text || <em>removed</em>}</p>
+          <button className="btn" onClick={() => editor.setWordEdit({ page: m.page, from: 0, to: 0, markId: m.id, text: m.text })}>Change the text</button>
+          <FontPicker value={m.font} onPick={(id) => editor.update(m.id, { font: id })} />
+          <div className="ed-row">
+            <label className="opt">Size
+              <input className="text" type="number" min={1} max={300} step={0.5} value={Math.round(m.size * 10) / 10} onChange={(e) => editor.update(m.id, { size: Math.min(300, Math.max(1, Number(e.target.value) || m.size)) })} />
+            </label>
+            <button className={`btn${m.bold ? " on" : ""}`} aria-pressed={!!m.bold} disabled={!fontInfo(m.font)?.styles.includes("b")} onClick={() => editor.update(m.id, { bold: !m.bold })}><b>B</b></button>
+            <button className={`btn${m.italic ? " on" : ""}`} aria-pressed={!!m.italic} disabled={!fontInfo(m.font)?.styles.includes("i")} onClick={() => editor.update(m.id, { italic: !m.italic })}><i>I</i></button>
+          </div>
+          <Colors value={m.color} choices={TEXT_COLORS} onPick={(c) => editor.update(m.id, { color: c })} />
+          <p className="muted pv-details">The font, size and colour were matched to the original words. Adjust them if they look different.</p>
+        </div>
+      )}
+
       {m?.t === "text" && (
         <div className="ed-props">
           <h3 className="pv-h">Text</h3>
