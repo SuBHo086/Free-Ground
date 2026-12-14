@@ -45,6 +45,28 @@ describe("compress-pdf (Light)", () => {
     const tight = await d.save({ useObjectStreams: true });
     await expect(call(tight)).rejects.toThrow(/already as small/);
   });
+  it("does many PDFs at once; one that cannot shrink comes back as it was and the rest still go through", async () => {
+    const d = await PDFDocument.create({ updateMetadata: false });
+    d.addPage([100, 100]);
+    const tight = await d.save({ useObjectStreams: true });
+    const big = await wastefulPdf();
+    const steps: number[] = [];
+    const outs = await run([{ name: "a.pdf", data: big }, { name: "b.pdf", data: tight }, { name: "c.pdf", data: big }], { squeeze: "0" }, { onProgress: (p) => steps.push(p) });
+    expect(outs.map((o) => o.name[0])).toEqual(["a", "b", "c"]); // same order as picked
+    expect(outs).toHaveLength(3);
+    expect(outs[0]!.data.length).toBeLessThan(big.length / 5);
+    expect(outs[1]!.unchanged).toBe(true);
+    expect(outs[2]!.data.length).toBeLessThan(big.length / 5);
+    expect(steps.at(-1)).toBe(1);
+    expect(steps.every((p, i) => i === 0 || p >= steps[i - 1]!)).toBe(true); // the bar only moves forward
+  });
+  it("in a batch, a damaged file is left out with a note; the others are still done", async () => {
+    const broken = new Uint8Array([37, 80, 68, 70]);
+    const outs = await run([{ name: "good.pdf", data: await wastefulPdf() }, { name: "broken.pdf", data: broken }], { squeeze: "0" }, {});
+    expect(outs).toHaveLength(1);
+    expect(outs[0]!.note).toMatch(/Left out 1 file .*broken\.pdf/);
+    await expect(run([{ name: "x.pdf", data: broken }, { name: "y.pdf", data: broken }], { squeeze: "0" }, {})).rejects.toThrow(/None of these 2 PDFs/);
+  });
 });
 
 describe("compress-pdf Strong (page drawing needs a browser; checked there by hand)", () => {

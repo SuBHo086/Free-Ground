@@ -15,6 +15,9 @@ import { Icon } from "./icons";
 /** The first sentence of a description: the one line shown under the tool's name. */
 const firstSentence = (d: string) => d.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? d;
 
+/** Each different note once, with how many files it applies to (a batch of 50 should not repeat the same line 50 times). */
+const noteCounts = (outs: FileOutput[]) => [...outs.reduce((m, o) => (o.note ? m.set(o.note, (m.get(o.note) ?? 0) + 1) : m), new Map<string, number>())];
+
 export function ToolPage({ tool }: { tool: ToolMeta }) {
   // Files handed over from the home screen or the reader (only the ones this tool accepts).
   const handed = useHandedFiles((all) => {
@@ -139,7 +142,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
   // has the new extension and is unique. Otherwise (e.g. Split) every part is named after the one input, numbered.
   const nameOf = (o: FileOutput, i: number) => {
     const total = results?.length ?? 1;
-    const perFile = tool.multiple && total > 1 && total === files.length;
+    const perFile = files.length > 1 && total > 1; // several files in, several out: each keeps its own name (a batch may leave out unreadable files)
     return perFile
       ? outputName(o.name, o.name, effective, i, effective.mode === "custom" ? total : 1)
       : outputName(files[0]!.name, o.name, effective, i, total);
@@ -303,10 +306,10 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
         <section className="result result-card" aria-label="Result">
           <h2 className="done">Ready to save</h2>
           {results.map((o, i) => (
-            <p key={i} className="outname">{nameOf(o, i)}</p>
+            <p key={i} className="outname">{nameOf(o, i)}{results.length > 1 && <span className="muted"> · {results.length === files.length && `${formatSize(files[i]!.size)} → `}{formatSize(o.data.length)}</span>}</p>
           ))}
           <p className="muted">Size: {formatSize(inSize)} → {formatSize(outSize)}</p>
-          {results.filter((o) => o.note).map((o, i) => <p key={i} className="notice" role="note">{o.note}</p>)}
+          {noteCounts(results).map(([note, n], i) => <p key={i} className="notice" role="note">{n > 1 ? `${n} files: ${note}` : note}</p>)}
           <div className="row">
             <button className="btn primary big" onClick={save}>Save{results.length > 1 ? ` ${results.length} files` : ""}</button>
           </div>

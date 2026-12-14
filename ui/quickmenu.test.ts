@@ -7,8 +7,8 @@ describe("quick menu", () => {
     expect(labels(["a.pdf"])).toEqual(["Read", "Edit", "Compress", "Pages", "Convert", "More"]);
     expect(menuFor(["a.pdf"]).find((m) => m.label === "Compress")!.children!.map((c) => c.label)).toEqual(["No quality loss", "Balanced", "Smallest file", "Choose the size…"]);
   });
-  it("several PDFs: Combine, no Read/Edit, no one-file tools", () => {
-    expect(labels(["a.pdf", "b.pdf"])).toEqual(["Combine"]);
+  it("several PDFs: Combine and Compress, no Read/Edit, no one-file tools", () => {
+    expect(labels(["a.pdf", "b.pdf"])).toEqual(["Combine", "Compress"]);
   });
   it("a picture gets picture choices; WebP cannot go to PDF", () => {
     expect(labels(["p.jpg"])).toEqual(["View", "Compress", "Convert", "Resize & crop", "Remove photo data"]);

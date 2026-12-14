@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, type PDFContext, type PDFObject } from "@cantoo/pdf-lib";
-import type { ToolRun } from "../types";
+import type { FileOutput, ToolRun } from "../types";
 import { canRecode, recodeJpeg } from "../image";
 import { loadPdf, newPdf, optionText, pdfName } from "../pdfutil";
 import { openRenderer, type PageRenderer } from "../render";
@@ -35,8 +35,36 @@ export function squeezePlan(s: number):
   return { mode: "strong", dpi: Math.round(150 - 100 * t), quality: 0.75 - 0.5 * t };
 }
 
+/**
+ * Many PDFs: each is done on its own, one after another, with the same setting. In a batch, a file that cannot be read
+ * (damaged, password) is left out with a note instead of stopping the other files.
+ */
 export const run: ToolRun = async (files, options, ctx) => {
-  const input = files[0]!;
+  const outs: FileOutput[] = [];
+  const bad: string[] = [];
+  for (const [i, f] of files.entries()) {
+    const part = { onProgress: (p: number) => ctx.onProgress?.((i + p) / files.length) };
+    try {
+      outs.push(...(await one(f, options, part)));
+    } catch (e) {
+      if (files.length === 1) throw e;
+      bad.push(f.name);
+    }
+    ctx.onProgress?.((i + 1) / files.length);
+  }
+  if (!outs.length) throw new Error(`None of these ${files.length} PDFs could be read. They may be damaged or password-protected.`);
+  if (bad.length) {
+    // shown with a result that has no note of its own, so it reads as its own line
+    const free = outs.findIndex((o) => !o.note);
+    const at = free === -1 ? outs.length - 1 : free;
+    const last = outs[at]!;
+    const left = `Left out ${bad.length === 1 ? "1 file" : `${bad.length} files`} that could not be read (damaged or password-protected): ${bad.join(", ")}.`;
+    outs[at] = { ...last, note: last.note ? `${last.note} ${left}` : left };
+  }
+  return outs;
+};
+
+async function one(input: FileFormat, options: unknown, ctx: { onProgress?: (f: number) => void }) {
   if (optionText(options, "squeeze") !== "") {
     // Slider mode (the tool page). Without a slider value the old-style "level" menu still works below (and the tests use it).
     const targetText = optionText(options, "target");
@@ -54,7 +82,7 @@ export const run: ToolRun = async (files, options, ctx) => {
     }
   }
   return compress(input, options, ctx);
-};
+}
 
 async function compress(input: FileFormat, options: unknown, ctx: { onProgress?: (f: number) => void }) {
   if (optionText(options, "level") === "strong") return strong(input, options, ctx);

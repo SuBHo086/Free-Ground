@@ -24,10 +24,11 @@ const registered: ToolMeta[] = [
     id: "compress-pdf",
     livePreview: true,
     name: "Compress PDF",
-    description: "Make a PDF smaller. Drag the slider and see the real size before you save. Far right gives the smallest file.",
+    description: "Make PDFs smaller, one or many at once. Drag the slider and see the real size before you save. Far right gives the smallest file.",
     status: "beta",
-    keywords: ["compress", "compression", "reduce", "shrink", "smaller", "size", "optimize", "optimise", "pdf", "kb", "mb"],
+    keywords: ["compress", "compression", "reduce", "shrink", "smaller", "size", "optimize", "optimise", "pdf", "kb", "mb", "bulk", "batch"],
     ...pdf1,
+    multiple: true,
     options: [
       {
         id: "squeeze", label: "How much smaller", type: "slider", default: "35",
