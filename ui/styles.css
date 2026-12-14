@@ -383,3 +383,25 @@ button.icon .ic, .btn .ic { display: inline-block; vertical-align: middle; }
   html, body, * { scrollbar-width: none; }
   ::-webkit-scrollbar { display: none; }
 }
+
+/* Round quick menu (Windows app, its own see-through window): a ring of slices */
+html.ring-mode, html.ring-mode body { background: transparent !important; overflow: hidden; margin: 0; }
+html.ring-mode #root { display: grid; place-items: center; min-height: 100vh; }
+.pie { position: relative; width: 400px; height: 400px; animation: pie-open 0.24s cubic-bezier(.2,.9,.3,1.2) both; }
+.pie svg { display: block; overflow: visible; filter: drop-shadow(0 8px 24px rgb(0 0 0 / 0.3)); }
+@keyframes pie-open { from { transform: scale(0.35) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.pie-slice { cursor: pointer; outline: none; transition: transform 0.16s ease-out; animation: pie-in 0.3s ease-out both; }
+@keyframes pie-in { from { opacity: 0; } to { opacity: 1; } }
+/* Solid, lifted slices that stand out on light and dark screens alike */
+.pie-slice path { fill: color-mix(in srgb, var(--surface) 80%, var(--fg)); stroke: var(--bg); stroke-width: 2.5; transition: fill 0.16s; }
+.pie-slice .ic { color: var(--fg); }
+.pie-slice.hot path { fill: var(--accent); }
+.pie-slice.hot .ic { color: var(--bg); }
+.pie-slice:focus-visible path { stroke: var(--accent); stroke-width: 3; }
+.pie-rim { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0.55; }
+.pie-hub { fill: var(--bg); stroke: var(--accent); stroke-width: 2; cursor: pointer; }
+.pie-text { position: absolute; left: 50%; top: 50%; width: 120px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.pie-text p { margin: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.pie-file { font-weight: 600; font-size: 0.9rem; color: var(--fg); max-height: 3.8em; overflow: hidden; }
+.pie-hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px !important; }
+.pie-tool { font-weight: 700; color: var(--fg); font-size: 1.05rem; }

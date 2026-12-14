@@ -12,6 +12,7 @@ import { applyTheme, initialTheme, onDeviceThemeChange, switchTheme, type Theme 
 const Viewer = lazy(() => import("./viewer/Viewer"));
 const Browse = lazy(() => import("./Browse")); // Android app only: browse the phone for documents
 const FileView = lazy(() => import("./viewer/FileView")); // everything that is not a PDF
+const Ring = lazy(() => import("./Ring")); // Windows app: the round quick menu window
 
 // Tiny hash router: "#/tool/<id>" opens a tool, anything else is the home screen.
 const useHash = () => {
@@ -102,6 +103,8 @@ export function App() {
   const browsing = hash === "#/browse";
   const settings = hash === "#/settings";
   const about = hash === "#/about";
+  if (hash === "#/ring") return <Suspense fallback={null}><Ring /></Suspense>;
+  if (hash === "#/quick") return null; // a blink while the quick menu opens a tool
   return (
     <>
       <header className="top">
