@@ -5,6 +5,7 @@ import { canReplaceInPlace, saveFile } from "../save";
 import { addParaAfter, build, deletePara, openDocx, paraText, saveDocx, setParaText, setSpacing, type Block, type Para, type Run } from "./docx";
 import { colName, MAX_ROWS, openXlsx, saveXlsx, setCellValue, type SheetView, type Workbook } from "./xlsx";
 import { entries, mimeOf, parseXml } from "./zipfile";
+import { clampZoom, usePinch, ZoomBar, type PinchMid } from "./zoom";
 
 // Word and Excel files drawn like Word and Excel (white pages / a cell grid), with a few simple edits.
 // Everything happens in memory on this device. Saving makes a new file; it never touches the original unless Settings says so.
@@ -164,6 +165,7 @@ function DocxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   }, []);
   const restore = (xml: string) => { doc.current = parseXml(new TextEncoder().encode(xml)); dirty.current = true; setVersion((v) => v + 1); };
   const page = built.page;
+  const z = useDocZoom(page.w);
   const sp = sel >= 0 ? built.blocks.flatMap(flat).find((p) => p.idx === sel) : undefined;
 
   const common = {
@@ -192,6 +194,7 @@ function DocxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   return (
     <>
       <div className="of-bar" role="toolbar" aria-label="Document">
+        <ZoomBar zoom={z.zoom} setZoom={z.zoomAt} fit={z.fit} />
         {!editing ? <button className="btn" onClick={() => setEditing(true)}>Edit</button> : (
           <>
             <button className="btn primary" onClick={save}>Save a copy</button>
@@ -216,16 +219,56 @@ function DocxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
       {editing
         ? <p className="notice" role="note">Click a paragraph to type in it. Enter starts a new paragraph. If a paragraph mixes bold, colours or sizes, they are replaced by the look of its first words. Pictures stay. Everything else in the file is kept as it was.</p>
         : <p className="notice" role="note">Approximate view: fonts, headers, footers and the exact page ends may differ from Word.</p>}
-      <div className="dx" style={{ "--pw": `${page.w}px`, "--ph": `${page.h}px`, "--pt": `${page.mt}px`, "--pb": `${page.mb}px`, "--pl": `${page.ml}px`, "--pr": `${page.mr}px` } as CSSProperties}>
-        {pages.map((blocks, i) => (
-          <article className="dx-page" key={i} aria-label={`Page ${i + 1}`}>
-            <Blocks blocks={blocks} {...common} selected={false} />
-          </article>
-        ))}
+      <div className="dx" ref={z.setBox} style={{ "--pw": `${page.w}px`, "--ph": `${page.h}px`, "--pt": `${page.mt}px`, "--pb": `${page.mb}px`, "--pl": `${page.ml}px`, "--pr": `${page.mr}px` } as CSSProperties}>
+        <div className="dx-zoom" style={{ zoom: z.zoom }}>
+          {pages.map((blocks, i) => (
+            <article className="dx-page" key={i} aria-label={`Page ${i + 1}`}>
+              <Blocks blocks={blocks} {...common} selected={false} />
+            </article>
+          ))}
+        </div>
       </div>
     </>
   );
 }
+/**
+ * Zoom for the Word view. Pages keep their real width and margins; the view starts scaled down to fit the screen
+ * (never above 100%), and the user can zoom with the buttons or pinch. The point under the fingers stays in place.
+ */
+function useDocZoom(pageW: number) {
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = useState(0); // 0 until the screen width is known
+  const [fit, setFit] = useState(1);
+  const base = useRef(0);
+  useEffect(() => {
+    if (!box) return;
+    const ro = new ResizeObserver(([e]) => {
+      const f = clampZoom(((e?.contentRect.width ?? 800) - 16) / pageW);
+      setFit(f);
+      setZoom((z) => z || Math.min(1, f));
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [box, pageW]);
+  const zoomAt = (next: number, mid?: PinchMid) => {
+    const old = zoom || 1;
+    if (!box) return setZoom(next);
+    const r = box.getBoundingClientRect();
+    const mx = mid ? mid.x - r.left : box.clientWidth / 2, my = mid ? mid.y - r.top : 0;
+    const cx = (box.scrollLeft + mx) / old;
+    setZoom(next);
+    requestAnimationFrame(() => {
+      box.scrollLeft = cx * next - mx;
+      if (mid) window.scrollBy(0, my * (next / old - 1));
+    });
+  };
+  usePinch(box, {
+    move: (ratio, mid) => { if (!base.current) base.current = zoom || 1; zoomAt(clampZoom(base.current * ratio), mid); },
+    end: () => { base.current = 0; },
+  });
+  return { zoom: zoom || 1, fit, zoomAt, setBox };
+}
+
 const flat = (b: Block): Para[] => (b.t === "p" ? [b] : b.rows.flat().flatMap((c) => c.blocks.flatMap(flat)));
 
 // ---------------------------------------------------------------- Excel
@@ -244,6 +287,24 @@ function XlsxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   const dirty = useRef(false);
   const selectAll = useRef(true);
   const scroller = useRef<HTMLDivElement>(null);
+  // Zoom: the sheet keeps its real column widths; pinch or the buttons scale it. "Fit width" shows every used column.
+  const [xlBox, setXlBox] = useState<HTMLDivElement | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const pinchBase = useRef(0);
+  const zoomAt = (next: number, mid?: PinchMid) => {
+    const el = scroller.current;
+    if (!el) return setZoom(next);
+    const r = el.getBoundingClientRect();
+    const mx = mid ? mid.x - r.left : el.clientWidth / 2, my = mid ? mid.y - r.top : el.clientHeight / 2;
+    const cx = (el.scrollLeft + mx) / zoom, cy = (el.scrollTop + my) / zoom;
+    setZoom(next);
+    requestAnimationFrame(() => { el.scrollLeft = cx * next - mx; el.scrollTop = cy * next - my; });
+  };
+  usePinch(xlBox, {
+    move: (ratio, mid) => { if (!pinchBase.current) pinchBase.current = zoom; zoomAt(clampZoom(pinchBase.current * ratio), mid); },
+    end: () => { pinchBase.current = 0; },
+  });
+  const xlFit = () => (scroller.current?.clientWidth ?? 800) / (46 + Array.from({ length: grid?.cols ?? 0 }, (_, c) => sheet?.widths[c] ?? 64).reduce((a, b) => a + b, 0));
   const sheet: SheetView | undefined = wb.sheets[Math.min(tab, wb.sheets.length - 1)];
 
   useEffect(() => { setSel(null); setTyping(null); }, [tab]);
@@ -294,6 +355,7 @@ function XlsxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   return (
     <>
       <div className="of-bar" role="toolbar" aria-label="Workbook">
+        <ZoomBar zoom={zoom} setZoom={(z) => zoomAt(z)} fit={xlFit()} />
         {!editing ? <button className="btn" onClick={() => setEditing(true)}>Edit</button> : (
           <>
             <button className="btn primary" onClick={save} disabled={!dirty.current}>Save a copy</button>
@@ -305,7 +367,7 @@ function XlsxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
       <p className="notice" role="note">{editing ? "Click a cell, then press Enter or double-click to change it. Typing over a formula replaces it with your value; other formulas are recalculated when the file is opened in Excel." : "Shows the values as last saved. Formulas, charts and pictures are not drawn."}</p>
       <div className="xl-wrap">
         <div className="xl-fx"><span className="xl-name">{sel ? `${colName(sel.c)}${sel.r + 1}` : ""}</span><span className="xl-fxv">{typing ?? selCell?.v ?? ""}</span></div>
-        <div className="xl-scroll" ref={scroller} tabIndex={0} onKeyDown={(e) => {
+        <div className="xl-scroll" ref={(el) => { scroller.current = el; setXlBox(el); }} tabIndex={0} onKeyDown={(e) => {
           if (!sel) return;
           if (typing !== null) {
             if (e.key === "Enter") { e.preventDefault(); commit(typing); move(1, 0); }
@@ -319,7 +381,7 @@ function XlsxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
           else if (editing && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); selectAll.current = false; setTyping(e.key); }
           else if (editing && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); write(""); }
         }}>
-          <table className="xl" style={{ tableLayout: "fixed" }}>
+          <table className="xl" style={{ tableLayout: "fixed", zoom }}>
             <colgroup>
               <col style={{ width: 46 }} />
               {Array.from({ length: grid.cols }, (_, c) => <col key={c} style={{ width: sheet.widths[c] ?? 64 }} />)}

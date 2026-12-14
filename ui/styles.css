@@ -315,8 +315,10 @@ a.theme-btn { text-decoration: none; }
 .of-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .of-field { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
 .of-field select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); }
-.dx { background: color-mix(in srgb, var(--fg) 12%, var(--bg)); padding: 16px 8px; border-radius: var(--radius); display: grid; gap: 16px; justify-items: center; overflow-x: auto; }
-.dx-page { background: #fff; color: #000; width: 100%; max-width: var(--pw); min-height: min(var(--ph), 1400px); box-sizing: border-box; padding: min(var(--pt), 8vw) min(var(--pr), 6vw) min(var(--pb), 8vw) min(var(--pl), 6vw); box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); font: 11pt/1.15 Calibri, Carlito, "Segoe UI", "Noto Sans", system-ui, sans-serif; overflow-wrap: anywhere; }
+.dx { background: color-mix(in srgb, var(--fg) 12%, var(--bg)); padding: 16px 8px; border-radius: var(--radius); overflow-x: auto; }
+.dx-page { background: #fff; color: #000; width: var(--pw); min-height: var(--ph); box-sizing: border-box; padding: var(--pt) var(--pr) var(--pb) var(--pl); box-shadow: 0 1px 6px rgb(0 0 0 / 0.25); font: 11pt/1.15 Calibri, Carlito, "Segoe UI", "Noto Sans", system-ui, sans-serif; overflow-wrap: anywhere; }
+/* The real page size, scaled (not squeezed): wider than the screen = scroll sideways. margin:auto centres it only when it fits. */
+.dx-zoom { display: grid; gap: 16px; width: max-content; margin: 0 auto; }
 .dx-p { display: flex; min-height: 1.15em; border-radius: 2px; }
 .dx-p.is-sel { outline: 1px dashed var(--accent); outline-offset: 2px; }
 .dx-t { flex: 1; min-width: 0; white-space: pre-wrap; outline: none; tab-size: 8; }
@@ -437,3 +439,8 @@ html.ring-mode #root { display: grid; place-items: center; min-height: 100vh; }
 @media (max-width: 480px) {
   main.narrow .btn.primary.big { width: 100%; }
 }
+
+/* Zoom buttons shared by the document views */
+.zoombar { display: inline-flex; align-items: center; gap: 2px; }
+.zoom-pct { min-width: 58px; font-variant-numeric: tabular-nums; }
+.pv-scroll.pinching > .pv-page { zoom: var(--pz, 1); }
