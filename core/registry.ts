@@ -122,7 +122,7 @@ const registered: ToolMeta[] = [
     multiple: true,
     options: [
       {
-        id: "to", label: "Convert to", type: "select", default: "png",
+        id: "to", label: "Convert to", type: "select", default: "jpg",
         choices: [
           { value: "png", label: "PNG: sharp, keeps see-through parts" },
           { value: "jpg", label: "JPG: smallest for photos, works everywhere" },

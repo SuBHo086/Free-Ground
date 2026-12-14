@@ -216,6 +216,7 @@ a.theme-btn { text-decoration: none; }
   .pv-tabs button.on { color: var(--accent); font-weight: 700; }
 }
 @media (max-width: 900px) { .pv-bar .pv-count { display: inline; margin-left: auto; } }
+@media (max-width: 420px) { .pv-bar { gap: 4px; padding: 6px 8px; } .pv-bar .pv-count { margin-left: auto; font-size: 0.8rem; } .pv-editbtn { margin-left: 0; padding: 0 10px; } }
 
 .foot { margin-top: 48px; color: var(--muted); font-size: 0.85rem; text-align: center; }
 .foot p { margin: 4px 0; }

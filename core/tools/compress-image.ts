@@ -71,11 +71,13 @@ export const run: ToolRun = async (files, options, ctx) => {
         data = await saveCanvas(draw(1), fmt, quality);
       }
       // Never make a picture bigger: if it was already small, give it back as it was.
-      if (!targetKB && unchanged && data.length >= f.data.length) {
+      let ext: string = fmt;
+      if (!targetKB && base === 1 && data.length >= f.data.length) {
         data = f.data;
+        ext = sniff(f.data) ?? fmt; // keep the original file and its type, even a small PNG
         notes.push(`"${f.name}" was already small, so it is returned unchanged.`);
       }
-      out.push({ name: uniqueName(f.name, fmt, used), data, mime: fmt === "jpg" ? "image/jpeg" : "image/webp" });
+      out.push({ name: uniqueName(f.name, ext, used), data, mime: ext === "jpg" ? "image/jpeg" : ext === "png" ? "image/png" : "image/webp" });
     } finally {
       bmp.close();
     }
