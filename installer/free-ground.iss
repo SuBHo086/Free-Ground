@@ -21,8 +21,8 @@ WizardStyle=modern
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Free Ground keeps running near the clock (for Ctrl+Alt+F). Close it before installing over it, and do not ask
 ; about an existing folder: installing over an older copy is the normal update.
-CloseApplications=force
-RestartApplications=no
+; Windows' own "close running apps" step cannot close it (it hides near the clock instead), so PrepareToInstall stops it.
+CloseApplications=no
 DirExistsWarning=no
 
 [Tasks]
@@ -53,10 +53,11 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"; ValueType: none; ValueName: "Free Ground"; Flags: uninsdeletevalue dontcreatekey
 
 [Code]
-// Installing over a running copy: stop it so its file can be replaced (CloseApplications covers most cases; this covers the rest).
+// Installing over a running copy: stop it so its file can be replaced before any file is copied.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM free-ground.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(800); // let Windows release the program file
   Result := '';
 end;
