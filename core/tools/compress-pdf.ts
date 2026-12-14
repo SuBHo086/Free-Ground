@@ -14,8 +14,49 @@ import { openRenderer, type PageRenderer } from "../render";
  * 4. save with packed object streams
  * Never returns a bigger file.
  */
+/** Thrown when a setting cannot make the file smaller. The slider turns it into "nothing more to shrink here"; the old Level menu shows it as an error. */
+class NoGain extends Error {}
+
+/**
+ * The slider (0 = keep everything, 100 = smallest file) as a way of shrinking.
+ * 0-10 Light (lossless). 10-60 Smart: pictures inside shrink, text stays. 60-100 Strong: pages become pictures. Always smaller as it moves right.
+ */
+export function squeezePlan(s: number):
+  | { mode: "light" }
+  | { mode: "smart"; maxSide: number; quality: number }
+  | { mode: "strong"; dpi: number; quality: number } {
+  const v = Math.min(100, Math.max(0, s));
+  if (v <= 10) return { mode: "light" };
+  if (v <= 60) {
+    const t = (v - 10) / 50;
+    return { mode: "smart", maxSide: Math.round(2400 - 1200 * t), quality: 0.8 - 0.3 * t };
+  }
+  const t = (v - 60) / 40;
+  return { mode: "strong", dpi: Math.round(150 - 100 * t), quality: 0.75 - 0.5 * t };
+}
+
 export const run: ToolRun = async (files, options, ctx) => {
   const input = files[0]!;
+  if (optionText(options, "squeeze") !== "") {
+    // Slider mode (the tool page). Without a slider value the old-style "level" menu still works below (and the tests use it).
+    const targetText = optionText(options, "target");
+    const plan = squeezePlan(Number(optionText(options, "squeeze")));
+    try {
+      if (targetText) return await strong(input, options, ctx);
+      const hidden = optionText(options, "hidden") === "keep" ? "keep" : "remove";
+      if (plan.mode === "light") return await compress(input, { level: "light", hidden }, ctx);
+      if (plan.mode === "smart") return await compress(input, { level: "smart", hidden, maxSide: plan.maxSide, jpegQuality: plan.quality }, ctx);
+      return await compress(input, { level: "strong", dpi: plan.dpi, jpegQuality: plan.quality }, ctx);
+    } catch (e) {
+      if (!(e instanceof NoGain)) throw e;
+      const hint = plan.mode === "strong" ? "" : " Drag the slider to the far right for the smallest size: pages become pictures and text can no longer be selected.";
+      return [{ name: pdfName(input.name), data: input.data, mime: "application/pdf", note: `Nothing more to shrink at this setting, so the file is returned as it was.${hint}` }];
+    }
+  }
+  return compress(input, options, ctx);
+};
+
+async function compress(input: FileFormat, options: unknown, ctx: { onProgress?: (f: number) => void }) {
   if (optionText(options, "level") === "strong") return strong(input, options, ctx);
   const doc = await loadPdf(input);
   const c = doc.context;
@@ -39,24 +80,25 @@ export const run: ToolRun = async (files, options, ctx) => {
   const smart = optionText(options, "level") === "smart";
   let shrunk = 0;
   if (smart) {
-    const preset = PRESETS[optionText(options, "quality")] ?? PRESETS.balanced!;
+    const q = Number(optionText(options, "jpegQuality")), side = Number(optionText(options, "maxSide"));
+    const preset = q && side ? { maxSide: side, quality: q } : (PRESETS[optionText(options, "quality")] ?? PRESETS.balanced!);
     shrunk = await shrinkJpegs(c, preset, (f) => ctx.onProgress?.(0.4 + f * 0.55));
   }
 
   const data = await doc.save({ useObjectStreams: true });
   ctx.onProgress?.(1);
   if (data.length >= input.data.length) {
-    throw new Error(
+    throw new NoGain(
       smart
         ? "This PDF is already as small as Smart compression can make it. Its pictures are already small, or are a type Smart does not handle yet. Nothing was changed."
         : "This PDF is already as small as Light compression can make it. Nothing was changed. If it has photos or scans, try Smart.",
     );
   }
   if (smart && shrunk === 0 && data.length > input.data.length * 0.97) {
-    throw new Error("Smart found no pictures it can shrink in this PDF (they may already be small, or a type it does not handle yet). Try Light, or try Strong (it turns the pages into pictures).");
+    throw new NoGain("Smart found no pictures it can shrink in this PDF (they may already be small, or a type it does not handle yet). Try Light, or try Strong (it turns the pages into pictures).");
   }
   return [{ name: pdfName(input.name), data, mime: "application/pdf" }];
-};
+}
 
 // ---------- Strong: every page becomes one picture ----------
 
@@ -81,10 +123,11 @@ async function strong(input: FileFormat, options: unknown, ctx: { onProgress?: (
   const r = await openRenderer(input.data);
   try {
     if (!targetKB) {
-      const p = STRONG[optionText(options, "quality")] ?? STRONG.balanced!;
+      const dpi = Number(optionText(options, "dpi")), jq = Number(optionText(options, "jpegQuality"));
+      const p = dpi && jq ? { dpi, quality: jq } : (STRONG[optionText(options, "quality")] ?? STRONG.balanced!);
       const data = await buildFlat(r, p, (f) => ctx.onProgress?.(f));
       if (data.length >= input.data.length) {
-        throw new Error("Strong would make this PDF bigger, so nothing was changed. This usually means the file is mostly text: try Light or Smart instead.");
+        throw new NoGain("Strong would make this PDF bigger, so nothing was changed. This usually means the file is mostly text: try Light or Smart instead.");
       }
       return [{ name: pdfName(input.name), data, mime: "application/pdf", note: TEXT_GONE }];
     }

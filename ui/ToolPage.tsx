@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { FileOutput, ToolMeta } from "../core/types";
 import { outputName, type NamingMode, type NamingPrefs } from "../core/naming";
 import { CancelledError, runTool, type RunHandle } from "../core/run";
@@ -51,18 +51,52 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       return n;
     });
 
+  // Live preview (tools with livePreview): the tool runs for real in the background as options change, so the size shown is the
+  // real one, and pressing the button reuses that very result. Memory only; nothing is saved or sent anywhere.
+  const PREVIEW_MAX = 40 * 1024 * 1024; // above this the wait gets long on a low-end phone: just run it on the button
+  const [preview, setPreview] = useState<{ key: string; state: "busy" | "done" | "error"; outs?: FileOutput[]; msg?: string } | null>(null);
+  const previewHandle = useRef<RunHandle | null>(null);
+  const inSize = files.reduce((s, f) => s + f.size, 0);
+  const previewKey = JSON.stringify([files.map((f) => [f.name, f.size, f.lastModified]), opts]);
+  const canPreview = !!tool.livePreview && files.length >= tool.minFiles && inSize <= PREVIEW_MAX && !results;
+
+  const prepare = useCallback(async () => {
+    const svgSide = Number(opts.svgsize) || 1000;
+    return Promise.all(files.map(async (f) => ({
+      name: f.name,
+      data: extOf(f.name) === ".svg" ? await svgToPng(f, svgSide) : new Uint8Array(await f.arrayBuffer()),
+    })));
+  }, [files, opts]);
+
+  useEffect(() => {
+    previewHandle.current?.cancel();
+    previewHandle.current = null;
+    if (!canPreview || running) { setPreview(null); return; }
+    let dead = false;
+    setPreview({ key: previewKey, state: "busy" });
+    const timer = setTimeout(async () => {
+      try {
+        const h = runTool(tool.id, await prepare(), opts, () => {});
+        previewHandle.current = h;
+        const outs = await h.promise;
+        if (!dead) setPreview({ key: previewKey, state: "done", outs });
+      } catch (e) {
+        if (!dead && !(e instanceof CancelledError)) setPreview({ key: previewKey, state: "error", msg: e instanceof Error ? e.message : String(e) });
+      }
+    }, 600); // wait until the slider stops moving
+    return () => { dead = true; clearTimeout(timer); previewHandle.current?.cancel(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewKey, canPreview, running]);
+
   const run = async () => {
     setError("");
+    if (preview?.state === "done" && preview.key === previewKey && preview.outs) { setResults(preview.outs); setSaveMsg(""); return; } // already computed
     setSaveMsg("");
     setResults(null);
     setProgress(0);
     setRunning(true);
     try {
-      const svgSide = Number(opts.svgsize) || 1000;
-      const inputs = await Promise.all(files.map(async (f) => ({
-        name: f.name,
-        data: extOf(f.name) === ".svg" ? await svgToPng(f, svgSide) : new Uint8Array(await f.arrayBuffer()),
-      })));
+      const inputs = await prepare();
       handle.current = runTool(tool.id, inputs, opts, setProgress);
       setResults(await handle.current.promise);
     } catch (e) {
@@ -103,8 +137,23 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
     }
   };
 
-  const inSize = files.reduce((s, f) => s + f.size, 0);
   const outSize = results?.reduce((s, r) => s + r.data.length, 0) ?? 0;
+  const previewBox = tool.livePreview && canPreview && preview && (
+    <div className="preview" aria-live="polite">
+      {preview.state === "busy" && <p className="muted">Working out the size…</p>}
+      {preview.state === "done" && preview.outs && (() => {
+        const out = preview.outs.reduce((n, r) => n + r.data.length, 0);
+        const pct = inSize ? Math.round((out / inSize) * 100) : 100;
+        return (
+          <>
+            <p className="preview-size">{formatSize(inSize)} → <strong>{formatSize(out)}</strong> <span className="muted">({pct < 1 ? "under 1" : pct}% of the original)</span></p>
+            {preview.outs.filter((r) => r.note).map((r, i) => <p key={i} className="notice" role="note">{r.note}</p>)}
+          </>
+        );
+      })()}
+      {preview.state === "error" && <p className="error">{preview.msg}</p>}
+    </div>
+  );
   const modes: [NamingMode, string, boolean][] = [
     ["suffix", "Keep the original and add a suffix", true],
     ["replace", replaceOk ? "Replace the original" : "Replace the original (needs Chrome, Edge or the desktop app)", replaceOk],
@@ -145,9 +194,16 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
           {tool.options && (
             <div className="panel">
           {tool.options.filter((o) => !o.showIf || o.showIf.values.includes(opts[o.showIf.id] ?? "")).map((o) => (
-            <label key={o.id} className="opt">
+            <Fragment key={o.id}>
+            <label className="opt">
               {o.label}
-              {o.type === "select" ? (
+              {o.type === "slider" && o.slider ? (
+                <span className="slider">
+                  <input type="range" min={o.slider.min} max={o.slider.max} step={o.slider.step} value={opts[o.id]} disabled={running || (!!o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim())} aria-label={o.label} onChange={(e) => setOpts({ ...opts, [o.id]: e.target.value })} />
+                  <span className="slider-ends"><span>{o.slider.minLabel}</span><span>{o.slider.maxLabel}</span></span>
+                  {o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim() && <span className="muted">Not used while an exact size is typed below.</span>}
+                </span>
+              ) : o.type === "select" ? (
                 <select className="text" value={opts[o.id]} disabled={running} onChange={(e) => setOpts({ ...opts, [o.id]: e.target.value })}>
                   {o.choices?.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
@@ -156,6 +212,8 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
               )}
               {o.hint && <span className="muted">{o.hint}</span>}
             </label>
+            {o.type === "slider" && previewBox}
+            </Fragment>
           ))}
             </div>
           )}

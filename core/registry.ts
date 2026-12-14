@@ -22,36 +22,25 @@ const registered: ToolMeta[] = [
   },
   {
     id: "compress-pdf",
+    livePreview: true,
     name: "Compress PDF",
-    description: "Make a PDF smaller. Light loses nothing; Smart shrinks the pictures inside; Strong gives the smallest file.",
+    description: "Make a PDF smaller. Drag the slider and see the real size before you save. Far right gives the smallest file.",
     status: "beta",
     keywords: ["compress", "compression", "reduce", "shrink", "smaller", "size", "optimize", "optimise", "pdf", "kb", "mb"],
     ...pdf1,
     options: [
       {
-        id: "level", label: "Level", type: "select", default: "light",
-        choices: [
-          { value: "light", label: "Light: no quality loss" },
-          { value: "smart", label: "Smart: smaller pictures, text kept" },
-          { value: "strong", label: "Strong: smallest, pages become pictures" },
-        ],
-        hint: "Light removes hidden junk and packs the file tighter. Smart also shrinks photos and scans inside (JPEG pictures for now); text stays. Strong turns every page into a picture: the biggest shrink and it works on any PDF, but text can no longer be selected or searched.",
+        id: "squeeze", label: "How much smaller", type: "slider", default: "35",
+        slider: { min: 0, max: 100, step: 5, minLabel: "Keep everything", maxLabel: "Smallest file" },
+        ignoredWhenFilled: "target",
+        hint: "Left: no quality loss. Middle: pictures inside shrink and text stays. Far right: every page becomes a picture, so text can no longer be selected or searched. The size below is the real result.",
       },
       {
-        id: "target", label: "Make it smaller than (KB, optional)", type: "text", default: "", placeholder: "e.g. 200",
-        showIf: { id: "level", values: ["strong"] },
-        hint: "For upload forms with a size limit. Leave empty to use the quality below. If it cannot get that small, you get the smallest version and a note.",
+        id: "target", label: "Or aim for an exact size (KB, optional)", type: "text", default: "", placeholder: "e.g. 200",
+        hint: "For upload forms with a size limit. Pages become pictures to reach it. If it cannot get that small, you get the smallest version and a note.",
       },
       {
-        id: "quality", label: "Picture quality", type: "select", default: "balanced", showIf: { id: "level", values: ["smart", "strong"] },
-        choices: [
-          { value: "good", label: "Good: barely visible change" },
-          { value: "balanced", label: "Balanced: sharp on screen, fine to print" },
-          { value: "small", label: "Smallest: for upload size limits" },
-        ],
-      },
-      {
-        id: "hidden", label: "Hidden editing data", type: "select", default: "remove", showIf: { id: "level", values: ["light", "smart"] },
+        id: "hidden", label: "Hidden editing data", type: "select", default: "remove",
         choices: [{ value: "remove", label: "Remove it (smaller)" }, { value: "keep", label: "Keep it" }],
         hint: "Apps like Photoshop and Illustrator store their own editing data inside PDFs. Removing it does not change how pages look, but that app may no longer reopen the file with layers.",
       },
@@ -163,6 +152,7 @@ const registered: ToolMeta[] = [
   },
   {
     id: "compress-image",
+    livePreview: true,
     name: "Compress images",
     description: "Make pictures smaller to send or upload. Optionally aim for a size limit, like under 200 KB.",
     status: "beta",
@@ -173,16 +163,14 @@ const registered: ToolMeta[] = [
     multiple: true,
     options: [
       {
-        id: "target", label: "Make each picture smaller than (KB, optional)", type: "text", default: "", placeholder: "e.g. 200",
-        hint: "For upload forms with a size limit. Leave empty to use the quality below. If it cannot get that small, you get the smallest version and a note.",
+        id: "squeeze", label: "How much smaller", type: "slider", default: "35",
+        slider: { min: 0, max: 100, step: 5, minLabel: "Best quality", maxLabel: "Smallest file" },
+        ignoredWhenFilled: "target",
+        hint: "Drag right for a smaller file. The size below is the real result, worked out on this device.",
       },
       {
-        id: "quality", label: "Picture quality", type: "select", default: "balanced", showIf: { id: "target", values: [""] },
-        choices: [
-          { value: "good", label: "Good: barely visible change" },
-          { value: "balanced", label: "Balanced: much smaller, still sharp" },
-          { value: "small", label: "Smallest: for tiny files" },
-        ],
+        id: "target", label: "Or aim for an exact size (KB, optional)", type: "text", default: "", placeholder: "e.g. 200",
+        hint: "For upload forms with a size limit. If it cannot get that small, you get the smallest version and a note.",
       },
       {
         id: "longest", label: "Longest side", type: "select", default: "",

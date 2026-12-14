@@ -26,11 +26,15 @@ export type ToolRun = (files: FileInput[], options: unknown, ctx: ToolContext) =
 export interface OptionField {
   id: string;
   label: string;
-  type: "text" | "select";
+  type: "text" | "select" | "slider";
   default: string;
   hint?: string;
   placeholder?: string;
   choices?: { value: string; label: string }[];
+  /** Slider only: range, step and what the two ends mean. The value reaches the tool as a string like "35". */
+  slider?: { min: number; max: number; step: number; minLabel: string; maxLabel: string };
+  /** Slider only: ignore (and grey out) the slider while the field with this id has text in it. */
+  ignoredWhenFilled?: string;
   /** Show this field only while another field has one of these values (e.g. quality only for level "smart"). */
   showIf?: { id: string; values: string[] };
 }
@@ -49,6 +53,8 @@ export interface ToolMeta {
   options?: OptionField[];
   /** Used by another screen (the editor), not offered as a tool of its own: left out of the home grid, search and tool lists. */
   hidden?: boolean;
+  /** The tool page runs the tool in the background as the options change and shows the real resulting size before the user presses the button. */
+  livePreview?: boolean;
   // The tool's code is NOT referenced here, so the main app never carries it.
   // Convention: the code lives in core/tools/<id>.ts and exports `run` (the worker finds it by id).
 }
