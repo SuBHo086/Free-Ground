@@ -11,5 +11,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AllFilesPlugin.class); // must come before super.onCreate
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Phones scroll by touch: no scroll bar drawn over the page.
+        getBridge().getWebView().setVerticalScrollBarEnabled(false);
+        getBridge().getWebView().setHorizontalScrollBarEnabled(false);
     }
 }

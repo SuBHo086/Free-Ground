@@ -377,3 +377,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 button.icon .ic, .btn .ic { display: inline-block; vertical-align: middle; }
 .tool-head .ticon .ic { width: 26px; height: 26px; }
 .browse-ic { display: grid; place-items: center; color: var(--accent); flex: none; }
+
+/* Touch screens (phones, tablets): hide scroll bars. Scrolling still works by swiping. */
+@media (pointer: coarse) {
+  html, body, * { scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; }
+}
