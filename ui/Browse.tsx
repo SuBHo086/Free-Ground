@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { allFiles, base64ToBytes, canBrowse, DOC_EXTS, DOC_TYPES, lastFolder, loadMode, markFromBrowse, rememberFolder, saveMode, scanCache, setScanCache, type BrowseMode, type Doc, type Listing } from "./allfiles";
+import { allFiles, base64ToBytes, canBrowse, deleteSummary, DOC_EXTS, DOC_TYPES, lastFolder, loadMode, markFromBrowse, rememberFolder, rememberSource, saveMode, scanCache, setScanCache, type BrowseMode, type Doc, type Listing } from "./allfiles";
+import { ConfirmDelete, type How } from "./ConfirmDelete";
 import { formatSize } from "./format";
 import { giveFiles } from "./handoff";
 import { extOf } from "./looks";
@@ -22,7 +23,15 @@ export default function Browse() {
   const [mode, setMode] = useState<BrowseMode>(loadMode); // "docs" = one list of every document, "folders" = folder by folder
   const [docs, setDocs] = useState<Doc[] | null>(scanCache?.files ?? null);
   const [truncated, setTruncated] = useState(scanCache?.truncated ?? false);
-  const pick = (m: BrowseMode) => { setMode(m); saveMode(m); setQuery(""); };
+  // Select mode: tick files, then delete them. Nothing is deleted without the confirm dialog.
+  const [selecting, setSelecting] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [doomed, setDoomed] = useState<{ path: string; name: string; size: number }[] | null>(null);
+  const [note, setNote] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const stopSelecting = () => { setSelecting(false); setSel(new Set()); };
+  const toggle = (path: string) => setSel((s) => { const n = new Set(s); if (n.has(path)) n.delete(path); else n.add(path); return n; });
+  const pick = (m: BrowseMode) => { setMode(m); saveMode(m); setQuery(""); stopSelecting(); };
 
   const check = useCallback(() => allFiles.status().then((s) => setGranted(s.granted)).catch(() => setGranted(false)), []);
   useEffect(() => {
@@ -48,7 +57,9 @@ export default function Browse() {
     setBusy(e.name); setError("");
     try {
       const { data } = await allFiles.read({ path });
-      giveFiles([new File([base64ToBytes(data) as Uint8Array<ArrayBuffer>], e.name, { lastModified: e.mtime })]);
+      const file = new File([base64ToBytes(data) as Uint8Array<ArrayBuffer>], e.name, { lastModified: e.mtime });
+      rememberSource(file, path); // so a tool can offer "delete the original after saving"
+      giveFiles([file]);
       markFromBrowse(true);
       location.hash = "#/open";
     } catch (err) {
@@ -57,6 +68,27 @@ export default function Browse() {
       setBusy("");
     }
   };
+
+  const doDelete = async (how: How) => {
+    if (!doomed) return;
+    const paths = doomed.map((d) => d.path);
+    setDoomed(null);
+    setDeleting(true);
+    try {
+      const r = await (how === "trash" ? allFiles.trash({ paths }) : allFiles.remove({ paths }));
+      const gone = new Set(r.done);
+      if (scanCache) setScanCache({ ...scanCache, files: scanCache.files.filter((d) => !gone.has(d.path)) });
+      setDocs((d) => (d ? d.filter((x) => !gone.has(x.path)) : d));
+      setList((l) => (l ? { ...l, entries: l.entries.filter((e) => !gone.has(join(l.path, e.name))) } : l));
+      setNote(deleteSummary(how === "trash" ? "Moved to the Trash:" : "Deleted for good:", r));
+      stopSelecting();
+    } catch (e) {
+      setNote((e as Error).message || "The files could not be deleted.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+  const ask = (items: { path: string; name: string; size: number }[]) => { setNote(""); if (items.length) setDoomed(items); };
 
   const rows = useMemo(() => {
     if (!list) return [];
@@ -84,7 +116,7 @@ export default function Browse() {
         <p className="sub">Find a document right here, without going to the file manager.</p>
         <ul className="promises">
           <li>Android will ask you once to allow <strong>All files access</strong> for Free Ground.</li>
-          <li>The app only lists and reads files you tap. It never changes or deletes anything.</li>
+          <li>The app lists and reads files you tap. It only deletes a file when you pick it and confirm, and by default it goes to a Trash you can restore from.</li>
           <li>Free Ground has no internet permission, so nothing can leave this phone.</li>
         </ul>
         <button className="btn primary" onClick={() => void allFiles.request()}>Allow access</button>
@@ -98,6 +130,41 @@ export default function Browse() {
       <button className={"btn" + (mode === "docs" ? " primary" : "")} aria-pressed={mode === "docs"} onClick={() => pick("docs")}>All documents</button>
       <button className={"btn" + (mode === "folders" ? " primary" : "")} aria-pressed={mode === "folders"} onClick={() => pick("folders")}>By folder</button>
     </div>
+  );
+  const dialogs = (
+    <>
+      {note && <p className="notice narrow" role="status" aria-live="polite">{note}</p>}
+      {deleting && <p className="muted" aria-live="polite">Working…</p>}
+      {doomed && <ConfirmDelete items={doomed} onCancel={() => setDoomed(null)} onConfirm={(h) => void doDelete(h)} />}
+    </>
+  );
+  const selectBar = (items: { path: string; name: string; size: number }[]) => {
+    const chosen = items.filter((i) => sel.has(i.path));
+    return !selecting ? (
+      <div className="row sel-bar">
+        <button className="btn" onClick={() => { setSelecting(true); setNote(""); }} disabled={items.length === 0}>Select</button>
+        <a className="btn" href="#/trash"><Icon name="trash" size={16} /> Trash</a>
+      </div>
+    ) : (
+      <div className="row sel-bar" role="group" aria-label="Choose files to delete">
+        <span className="sel-n" aria-live="polite"><strong>{chosen.length}</strong> selected</span>
+        <button className="btn" onClick={() => setSel(new Set(items.map((i) => i.path)))}>Select all ({items.length})</button>
+        <button className="btn" disabled={!chosen.length} onClick={() => setSel(new Set())}>Clear</button>
+        <button className="btn danger" disabled={!chosen.length || deleting} onClick={() => ask(chosen)}>Delete…</button>
+        <button className="btn ghost" onClick={stopSelecting}>Done</button>
+      </div>
+    );
+  };
+  const rowBody = (path: string, name: string, size: number, mtime: number, sub?: string) => (
+    <>
+      {selecting && <input type="checkbox" className="sel-box" checked={sel.has(path)} readOnly tabIndex={-1} aria-hidden="true" />}
+      <span className="browse-ic"><FileIcon name={name} size={30} /></span>
+      <span className="browse-name">{name}<span className="muted browse-sub browse-sub2">{formatSize(size)} · {when(mtime)}</span>{sub && <span className="muted browse-sub">{sub}</span>}</span>
+      <span className="muted browse-meta">{busy === name ? "Opening…" : `${formatSize(size)} · ${when(mtime)}`}</span>
+    </>
+  );
+  const delBtn = (path: string, name: string, size: number) => !selecting && (
+    <button className="icon browse-del" aria-label={`Delete ${name}`} disabled={busy !== "" || deleting} onClick={() => ask([{ path, name, size }])}><Icon name="trash" size={18} /></button>
   );
   const folderOf = (p: string) => parentOf(p).replace(/^\/storage\/emulated\/0/, "Phone storage");
 
@@ -115,14 +182,15 @@ export default function Browse() {
           </div>
         )}
         {docs === null && <p className="muted" aria-live="polite">Finding your documents…</p>}
+        {docs && selectBar(docRows)}
+        {dialogs}
         <ul className="browse-list">
           {docRows.map((d) => (
             <li key={d.path}>
-              <button className="browse-row browse-doc" disabled={busy !== ""} onClick={() => void openFile(d.path, d)}>
-                <span className="browse-ic"><FileIcon name={d.name} size={30} /></span>
-                <span className="browse-name">{d.name}<span className="muted browse-sub">{folderOf(d.path)}</span></span>
-                <span className="muted browse-meta">{busy === d.name ? "Opening…" : `${formatSize(d.size)} · ${when(d.mtime)}`}</span>
+              <button className="browse-row browse-doc" aria-pressed={selecting ? sel.has(d.path) : undefined} disabled={busy !== ""} onClick={() => (selecting ? toggle(d.path) : void openFile(d.path, d))}>
+                {rowBody(d.path, d.name, d.size, d.mtime, folderOf(d.path))}
               </button>
+              {delBtn(d.path, d.name, d.size)}
             </li>
           ))}
         </ul>
@@ -147,16 +215,25 @@ export default function Browse() {
       <input className="text" type="search" placeholder="Search in this folder" aria-label="Search in this folder" value={query} onChange={(e) => setQuery(e.target.value)} />
       {error && <p className="notice narrow" role="alert">{error}</p>}
       {list && !list.readable && <p className="notice narrow">Android keeps this folder closed to all apps.</p>}
+      {list && selectBar(rows.filter((e) => !e.dir).map((e) => ({ path: join(list.path, e.name), name: e.name, size: e.size })))}
+      {dialogs}
       <ul className="browse-list">
-        {rows.map((e) => (
-          <li key={e.name}>
-            <button className="browse-row" disabled={busy !== ""} onClick={() => (e.dir ? open(join(list!.path, e.name)) : void openFile(join(list!.path, e.name), e))}>
-              <span className="browse-ic">{e.dir ? <Icon name="folder" /> : <FileIcon name={e.name} size={30} />}</span>
-              <span className="browse-name">{e.name}</span>
-              <span className="muted browse-meta">{busy === e.name ? "Opening…" : e.dir ? "" : `${formatSize(e.size)} · ${when(e.mtime)}`}</span>
-            </button>
-          </li>
-        ))}
+        {rows.map((e) => {
+          const path = list ? join(list.path, e.name) : e.name;
+          return (
+            <li key={e.name}>
+              <button className="browse-row" aria-pressed={selecting && !e.dir ? sel.has(path) : undefined} disabled={busy !== ""} onClick={() => (e.dir ? open(path) : selecting ? toggle(path) : void openFile(path, e))}>
+                {e.dir ? (
+                  <>
+                    <span className="browse-ic"><Icon name="folder" /></span>
+                    <span className="browse-name">{e.name}</span>
+                  </>
+                ) : rowBody(path, e.name, e.size, e.mtime)}
+              </button>
+              {!e.dir && delBtn(path, e.name, e.size)}
+            </li>
+          );
+        })}
       </ul>
       {list && list.readable && rows.length === 0 && <p className="empty">{query ? "Nothing matches." : "No documents here."}</p>}
     </main>

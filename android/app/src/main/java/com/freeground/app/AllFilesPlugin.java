@@ -16,6 +16,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,7 +30,8 @@ import java.util.Set;
 
 /**
  * Lets the app browse the phone's shared storage (Documents, Downloads, ...) after the user allows
- * "All files access" once. Only reads: it never writes, deletes or sends anything anywhere.
+ * "All files access" once. It reads files you tap. It deletes or moves a file ONLY when the user has picked it and
+ * confirmed in the app's own dialog (trash / remove / restore below). It never sends anything anywhere.
  */
 @CapacitorPlugin(
     name = "AllFiles",
@@ -179,6 +184,207 @@ public class AllFilesPlugin extends Plugin {
             call.resolve(r);
         } catch (Exception e) {
             call.reject("This file could not be read.");
+        }
+    }
+
+    // ---- Trash: a hidden folder on the same storage. Moving a file there is a rename (instant, nothing copied). ----
+
+    private File trashDir() {
+        File d = new File(root(), ".FreeGroundTrash");
+        d.mkdirs();
+        return d;
+    }
+
+    private JSONArray readIndex() {
+        File idx = new File(trashDir(), ".index.json");
+        try (InputStream in = new FileInputStream(idx)) {
+            byte[] b = new byte[(int) idx.length()];
+            int off = 0, n;
+            while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
+            return new JSONArray(new String(b, StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    /** Writes the list to a temporary file first, then swaps it in, so a crash never leaves a half-written list. */
+    private void writeIndex(JSONArray a) throws IOException {
+        File dir = trashDir();
+        File tmp = new File(dir, ".index.tmp");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(a.toString().getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        }
+        if (!tmp.renameTo(new File(dir, ".index.json"))) {
+            new File(dir, ".index.json").delete();
+            if (!tmp.renameTo(new File(dir, ".index.json"))) throw new IOException("Could not update the trash list");
+        }
+    }
+
+    private boolean inTrash(File f) {
+        return f.getPath().startsWith(trashDir().getPath() + File.separator);
+    }
+
+    private JSObject failure(String path, String why) throws org.json.JSONException {
+        JSObject o = new JSObject();
+        o.put("path", path);
+        o.put("reason", why);
+        return o;
+    }
+
+    private JSArray pathsOf(PluginCall call, String key) {
+        JSArray a = call.getArray(key);
+        return a == null ? new JSArray() : a;
+    }
+
+    /** Moves the chosen files into the trash (restorable). Files only, never folders. */
+    @PluginMethod
+    public void trash(PluginCall call) {
+        if (!granted()) { call.reject("Access to files has not been allowed yet."); return; }
+        try {
+            JSONArray index = readIndex();
+            JSArray done = new JSArray(), failed = new JSArray();
+            JSArray paths = pathsOf(call, "paths");
+            for (int i = 0; i < paths.length(); i++) {
+                String p = paths.getString(i);
+                try {
+                    File f = inside(p);
+                    if (inTrash(f)) { failed.put(failure(p, "It is already in the trash.")); continue; }
+                    if (!f.isFile()) { failed.put(failure(p, "It is not a file.")); continue; }
+                    String id = System.currentTimeMillis() + "-" + i;
+                    File dest = new File(trashDir(), id);
+                    long size = f.length();
+                    if (!f.renameTo(dest)) { failed.put(failure(p, "Android would not let the app move it.")); continue; }
+                    JSONObject e = new JSONObject();
+                    e.put("id", id); e.put("name", f.getName()); e.put("orig", f.getPath()); e.put("size", size); e.put("deleted", System.currentTimeMillis());
+                    index.put(e);
+                    done.put(p);
+                } catch (Exception e) {
+                    failed.put(failure(p, "It could not be moved."));
+                }
+            }
+            writeIndex(index);
+            JSObject r = new JSObject();
+            r.put("done", done);
+            r.put("failed", failed);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("The trash could not be used.");
+        }
+    }
+
+    /** Deletes the chosen files for good. There is no way back from this. */
+    @PluginMethod
+    public void remove(PluginCall call) {
+        if (!granted()) { call.reject("Access to files has not been allowed yet."); return; }
+        try {
+            JSArray done = new JSArray(), failed = new JSArray();
+            JSArray paths = pathsOf(call, "paths");
+            for (int i = 0; i < paths.length(); i++) {
+                String p = paths.getString(i);
+                try {
+                    File f = inside(p);
+                    if (inTrash(f)) { failed.put(failure(p, "Use the Trash screen for this one.")); continue; }
+                    if (!f.isFile()) { failed.put(failure(p, "It is not a file.")); continue; }
+                    if (f.delete()) done.put(p); else failed.put(failure(p, "Android would not let the app delete it."));
+                } catch (Exception e) {
+                    failed.put(failure(p, "It could not be deleted."));
+                }
+            }
+            JSObject r = new JSObject();
+            r.put("done", done);
+            r.put("failed", failed);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("The files could not be deleted.");
+        }
+    }
+
+    @PluginMethod
+    public void trashList(PluginCall call) {
+        if (!granted()) { call.reject("Access to files has not been allowed yet."); return; }
+        try {
+            JSONArray index = readIndex(), keep = new JSONArray();
+            JSArray items = new JSArray();
+            for (int i = 0; i < index.length(); i++) {
+                JSONObject e = index.getJSONObject(i);
+                if (!new File(trashDir(), e.getString("id")).isFile()) continue; // gone from the folder: forget it
+                keep.put(e);
+                items.put(e);
+            }
+            if (keep.length() != index.length()) writeIndex(keep);
+            JSObject r = new JSObject();
+            r.put("items", items);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("The trash could not be read.");
+        }
+    }
+
+    /** Puts trashed files back where they were. A file that is in the way is never overwritten: the restored one gets "(restored)" added. */
+    @PluginMethod
+    public void restore(PluginCall call) {
+        if (!granted()) { call.reject("Access to files has not been allowed yet."); return; }
+        try {
+            JSONArray index = readIndex(), keep = new JSONArray();
+            Set<String> ids = new HashSet<>();
+            JSArray want = pathsOf(call, "ids");
+            for (int i = 0; i < want.length(); i++) ids.add(want.getString(i));
+            JSArray done = new JSArray(), failed = new JSArray();
+            for (int i = 0; i < index.length(); i++) {
+                JSONObject e = index.getJSONObject(i);
+                String id = e.getString("id");
+                if (!ids.contains(id)) { keep.put(e); continue; }
+                try {
+                    File from = new File(trashDir(), id);
+                    File dest = inside(e.getString("orig"));
+                    File dir = dest.getParentFile();
+                    if (dir != null) dir.mkdirs();
+                    int n = 0;
+                    String name = dest.getName();
+                    int dot = name.lastIndexOf('.');
+                    String base = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
+                    while (dest.exists()) dest = new File(dir, base + " (restored" + (n++ == 0 ? "" : " " + n) + ")" + ext);
+                    if (from.renameTo(dest)) done.put(id); else { keep.put(e); failed.put(failure(e.getString("name"), "It could not be put back.")); }
+                } catch (Exception ex) {
+                    keep.put(e);
+                    failed.put(failure(e.getString("name"), "It could not be put back."));
+                }
+            }
+            writeIndex(keep);
+            JSObject r = new JSObject();
+            r.put("done", done);
+            r.put("failed", failed);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("The files could not be restored.");
+        }
+    }
+
+    /** Deletes trashed files for good (the ones in "ids"). */
+    @PluginMethod
+    public void emptyTrash(PluginCall call) {
+        if (!granted()) { call.reject("Access to files has not been allowed yet."); return; }
+        try {
+            JSONArray index = readIndex(), keep = new JSONArray();
+            Set<String> ids = new HashSet<>();
+            JSArray want = pathsOf(call, "ids");
+            for (int i = 0; i < want.length(); i++) ids.add(want.getString(i));
+            JSArray done = new JSArray(), failed = new JSArray();
+            for (int i = 0; i < index.length(); i++) {
+                JSONObject e = index.getJSONObject(i);
+                String id = e.getString("id");
+                if (!ids.contains(id)) { keep.put(e); continue; }
+                File f = new File(trashDir(), id);
+                if (!f.exists() || f.delete()) done.put(id); else { keep.put(e); failed.put(failure(e.getString("name"), "Android would not let the app delete it.")); }
+            }
+            writeIndex(keep);
+            JSObject r = new JSObject();
+            r.put("done", done);
+            r.put("failed", failed);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("The trash could not be emptied.");
         }
     }
 }

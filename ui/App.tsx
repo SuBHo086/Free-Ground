@@ -11,6 +11,7 @@ import { desktop } from "./desktop";
 
 // The reader brings pdf.js (~1.8 MB raw), so it loads only when someone opens it.
 const Viewer = lazy(() => import("./viewer/Viewer"));
+const Trash = lazy(() => import("./Trash")); // Android app only: restore or delete files moved to the Trash
 const Browse = lazy(() => import("./Browse")); // Android app only: browse the phone for documents
 const FileView = lazy(() => import("./viewer/FileView")); // everything that is not a PDF
 const Ring = lazy(() => import("./Ring")); // Windows app: the round quick menu window
@@ -94,6 +95,7 @@ export function App() {
   const viewing = hash === "#/view";
   const opening = hash === "#/open";
   const browsing = hash === "#/browse";
+  const trashing = hash === "#/trash";
   const settings = hash === "#/settings";
   const about = hash === "#/about";
   if (hash === "#/engine-check") return <Suspense fallback={null}><div className="page"><EngineCheck /></div></Suspense>;
@@ -105,7 +107,7 @@ export function App() {
         <div className="top-in">
           <a className="brand" href="#/"><img className="logo" src="icons/icon-192.png" alt="" width="28" height="28" />Free Ground</a>
           <span className="top-sep" aria-hidden="true" />
-          <span className="top-where">{viewing ? "Reader" : browsing ? "Browse this phone" : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : "All tools"}</span>
+          <span className="top-where">{viewing ? "Reader" : browsing ? "Browse this phone" : trashing ? "Trash" : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : "All tools"}</span>
           <span className="top-right">
             <a className="theme-btn" href="#/settings" aria-label="Settings" title="Settings"><Gear /></a>
             <ThemeButton />
@@ -116,6 +118,8 @@ export function App() {
       <div className="page">
         {viewing ? (
           <Suspense fallback={<p className="muted">Loading the reader…</p>}><Viewer /></Suspense>
+        ) : trashing ? (
+          <Suspense fallback={<p className="muted">Loading…</p>}><Trash /></Suspense>
         ) : browsing ? (
           <Suspense fallback={<p className="muted">Loading…</p>}><Browse /></Suspense>
         ) : opening ? (

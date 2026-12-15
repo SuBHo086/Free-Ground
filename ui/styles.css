@@ -523,3 +523,34 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .rp-wait { display: grid; place-items: center; color: var(--muted, #888); background: var(--surface); }
 .rp-pager { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .rp-hint { font-size: .8rem; margin: 6px 0 0; }
+
+/* Delete: select mode, row buttons, confirm dialog */
+.browse-list li { display: flex; align-items: center; }
+.browse-list li > .browse-row { flex: 1; min-width: 0; width: auto; }
+.browse-del { flex: none; margin-right: 6px; color: var(--err); }
+.sel-bar { gap: 8px; margin: 10px 0 0; align-items: center; flex-wrap: wrap; }
+.sel-bar .btn { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+.sel-n { margin-right: auto; }
+.sel-box { width: 20px; height: 20px; flex: none; accent-color: var(--accent); pointer-events: none; }
+.browse-row[aria-pressed="true"] { background: var(--accent-soft); }
+.btn.danger { background: var(--err); color: #fff; border-color: var(--err); }
+.dlg-back { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.dlg { background: var(--surface); color: var(--fg); border-radius: 14px; padding: 18px; max-width: 460px; width: 100%; max-height: 90vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+.dlg h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.dlg-list { margin: 0 0 10px; padding-left: 18px; font-size: .92rem; overflow-wrap: anywhere; }
+.dlg-how { border: 0; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+.dlg-warn { color: var(--err); font-weight: 600; margin: 4px 0 8px; }
+.dlg-btns { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.trash-bar { justify-content: flex-end; }
+.trash-bar .btn { flex: none; }
+.browse-restore { flex: none; color: var(--accent); }
+.browse-del { margin-right: 8px; }
+
+/* On narrow screens a row's size and date go under the name, so the name keeps its room beside the buttons */
+@media (max-width: 520px) {
+  .browse-list li .browse-meta { display: none; }
+  .browse-list li .browse-name { overflow-wrap: anywhere; }
+}
+.browse-sub2 { display: none; }
+@media (max-width: 520px) { .browse-sub2 { display: block; } }
+.sel-bar a.btn { text-decoration: none; color: inherit; }

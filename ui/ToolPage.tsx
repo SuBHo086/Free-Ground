@@ -13,6 +13,8 @@ import { canReplaceInPlace, saveFile } from "./save";
 import { Icon } from "./icons";
 import { FileIcon } from "./FileIcon";
 import { ResultPreview } from "./ResultPreview";
+import { ConfirmDelete, type How } from "./ConfirmDelete";
+import { allFiles, canBrowse, deleteSummary, setScanCache, sourceOf } from "./allfiles";
 
 /** The first sentence of a description: the one line shown under the tool's name. */
 const firstSentence = (d: string) => d.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? d;
@@ -37,6 +39,8 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
   const [opts, setOpts] = useState<Record<string, string>>(() => ({ ...Object.fromEntries((tool.options ?? []).map((o) => [o.id, o.default])), ...preset.opts }));
   const handle = useRef<RunHandle | null>(null);
   const [hintOpen, setHintOpen] = useState(""); // which option's (i) explanation is open
+  const [delOrig, setDelOrig] = useState(false); // "delete the original after saving": off unless ticked, asked again before anything goes
+  const [askOrig, setAskOrig] = useState(false);
   const [rerun, setRerun] = useState(false); // "Make it smallest": run again once the new setting is in place
 
   const replaceOk = canReplaceInPlace();
@@ -150,6 +154,21 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       : outputName(files[0]!.name, o.name, effective, i, total);
   };
 
+  // Only files opened from Browse on Android have a known place on the phone, so only those can be offered for deleting.
+  const originals = canBrowse ? files.flatMap((f) => { const p = sourceOf(f); return p ? [{ path: p, name: f.name, size: f.size }] : []; }) : [];
+  const deleteOriginals = async (how: How) => {
+    setAskOrig(false);
+    try {
+      const paths = originals.map((o) => o.path);
+      const r = await (how === "trash" ? allFiles.trash({ paths }) : allFiles.remove({ paths }));
+      setScanCache(null); // Browse looks again
+      setDelOrig(false);
+      setSaveMsg((m) => `${m} ${deleteSummary(how === "trash" ? "Original moved to the Trash:" : "Original deleted for good:", r)}`.trim());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const save = async () => {
     if (!results) return;
     setError("");
@@ -160,6 +179,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
         if (how === "cancelled") return setSaveMsg("Not saved.");
         setSaveMsg(how === "picked" ? `Saved as ${name}.` : `Saved as a new file named ${name} (check your Downloads folder).`);
       }
+      if (delOrig && originals.length) setAskOrig(true); // only after every file saved without a problem
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -318,6 +338,13 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
             <button className="btn primary big" onClick={save}>Save{results.length > 1 ? ` ${results.length} files` : ""}</button>
           </div>
           <p aria-live="polite" className="saved">{saveMsg}</p>
+          {originals.length > 0 && effective.mode !== "replace" && (
+            <label className="opt del-orig">
+              <input type="checkbox" checked={delOrig} onChange={(e) => setDelOrig(e.target.checked)} />
+              Delete the original {originals.length === 1 ? "file" : `${originals.length} files`} after saving <span className="muted">(you will be asked first)</span>
+            </label>
+          )}
+          {askOrig && <ConfirmDelete items={originals} warning="Check that your new file was saved first: Free Ground cannot see where the Share sheet put it." onCancel={() => { setAskOrig(false); setSaveMsg((m) => `${m} The original was kept.`); }} onConfirm={(h) => void deleteOriginals(h)} />}
 
           <fieldset>
             <legend>File name</legend>
