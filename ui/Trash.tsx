@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { allFiles, canBrowse, deleteSummary, setScanCache, type TrashItem } from "./allfiles";
+import { allFiles, canBrowse, setScanCache, type TrashItem } from "./allfiles";
+import { BackLink } from "./BackLink";
+import { showToast } from "./toast";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { FileIcon } from "./FileIcon";
 import { formatSize } from "./format";
@@ -12,12 +14,11 @@ const folderOf = (p: string) => p.slice(0, p.lastIndexOf("/")).replace(/^\/stora
 export default function Trash() {
   const [items, setItems] = useState<TrashItem[] | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [note, setNote] = useState("");
   const [ask, setAsk] = useState<TrashItem[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
-    allFiles.trashList().then((r) => setItems(r.items.sort((a, b) => b.deleted - a.deleted))).catch((e: Error) => { setItems([]); setNote(e.message); });
+    allFiles.trashList().then((r) => setItems(r.items.sort((a, b) => b.deleted - a.deleted))).catch((e: Error) => { setItems([]); showToast(e.message); });
   }, []);
   useEffect(() => { if (canBrowse) load(); }, [load]);
 
@@ -26,31 +27,29 @@ export default function Trash() {
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const restore = async (list: TrashItem[]) => {
-    setBusy(true); setNote("");
+    setBusy(true);
     try {
       const r = await allFiles.restore({ ids: list.map((i) => i.id) });
       setScanCache(null); // Browse looks again, so the restored files show up
-      setNote(deleteSummary("Put back", r));
+      showToast(r.failed.length ? `${r.failed.length} couldn't be restored.` : r.done.length === 1 ? "Restored" : `${r.done.length} files restored`);
       setSel(new Set());
       load();
-    } catch (e) { setNote((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { showToast((e as Error).message); } finally { setBusy(false); }
   };
   const erase = async (list: TrashItem[]) => {
-    setAsk(null); setBusy(true); setNote("");
+    setAsk(null); setBusy(true);
     try {
       const r = await allFiles.emptyTrash({ ids: list.map((i) => i.id) });
-      setNote(deleteSummary("Deleted for good:", r));
+      showToast(r.failed.length ? `${r.failed.length} couldn't be deleted.` : r.done.length === 1 ? "Deleted permanently" : `${r.done.length} files deleted permanently`);
       setSel(new Set());
       load();
-    } catch (e) { setNote((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { showToast((e as Error).message); } finally { setBusy(false); }
   };
 
   return (
     <main>
-      <a className="back linklike" href="#/browse">← Back to Browse</a>
+      <BackLink fallback="#/browse" />
       <p className="display">Trash.</p>
-      <p className="muted">Files you moved here stay until you restore them or delete them for good. Nothing is removed automatically.</p>
-      {note && <p className="notice narrow" role="status" aria-live="polite">{note}</p>}
       {items === null && <p className="muted">Loading…</p>}
       {items && items.length === 0 && <p className="empty">The Trash is empty.</p>}
       {items && items.length > 0 && (
@@ -73,12 +72,12 @@ export default function Trash() {
           </ul>
           <div className="row sel-bar trash-bar trash-end">
             <button className="btn primary" disabled={!chosen.length || busy} onClick={() => void restore(chosen)}>Restore</button>
-            <button className="btn danger" disabled={!chosen.length || busy} onClick={() => setAsk(chosen)}>Delete for good…</button>
+            <button className="btn danger" disabled={!chosen.length || busy} onClick={() => setAsk(chosen)}>Delete…</button>
             <button className="btn ghost" disabled={busy} onClick={() => setAsk(items)}>Empty Trash…</button>
           </div>
         </>
       )}
-      {ask && <ConfirmDelete items={ask.map((i) => ({ name: i.name, size: i.size }))} allowTrash={false} forGood onCancel={() => setAsk(null)} onConfirm={() => void erase(ask)} />}
+      {ask && <ConfirmDelete items={ask.map((i) => ({ name: i.name, size: i.size }))} allowTrash={false} onCancel={() => setAsk(null)} onConfirm={() => void erase(ask)} />}
     </main>
   );
 }

@@ -1,8 +1,9 @@
 // About Free Ground: why it exists and who built it. Plain text only, no links out, nothing loaded.
+import { BackLink } from "./BackLink";
 export function About() {
   return (
     <main className="about">
-      <a className="back" href="#/">← All tools</a>
+      <BackLink />
       <h1>About Free Ground</h1>
 
       <h2>Why it exists</h2>

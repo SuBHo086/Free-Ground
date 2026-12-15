@@ -1,5 +1,5 @@
 import { unzipSync } from "fflate";
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { tools } from "../../core/registry";
 import { outputName } from "../../core/naming";
 import { DropZone } from "../DropZone";
@@ -16,6 +16,10 @@ import { decodeText, guessDelimiter, parseCsv } from "./text";
 import { jsonNode, Tree, xmlNode, type TreeNode } from "./tree";
 import { Icon } from "../icons";
 import { FileIcon } from "../FileIcon";
+import { canBrowse, sourceOf } from "../allfiles";
+import { canGoBack, goBack, replaceHash } from "../nav";
+import { BackLink } from "../BackLink";
+import { useDeleter } from "../useDeleter";
 
 type Parsed = { tree: TreeNode } | { error: string };
 
@@ -176,6 +180,7 @@ function Body({ kind, file, data, text }: { kind: Kind; file: File; data: Uint8A
 
 export default function FileView() {
   const handed = useHandedFiles((all) => all[0] ?? null);
+  const cameFrom = useRef(handed !== null); // opened from another screen: Back returns there
   const [file, setFile] = useState<File | null>(handed);
   const [data, setData] = useState<Uint8Array | null>(null);
   const [kind, setKind] = useState<Kind>("unknown");
@@ -192,7 +197,7 @@ export default function FileView() {
       if (dead) return;
       const d = new Uint8Array(buf);
       const k = kindOf(file.name, d.subarray(0, 8192));
-      if (k === "pdf") { giveFiles([file]); location.hash = "#/view"; return; } // PDFs have their own reader
+      if (k === "pdf") { giveFiles([file]); replaceHash("#/view"); return; } // PDFs have their own reader
       setData(d);
       setKind(k);
     }).catch(() => !dead && setError("This file could not be read."));
@@ -203,7 +208,9 @@ export default function FileView() {
   const editable = EDITABLE.includes(kind) && data !== null && data.length <= 5_000_000;
   const related = file ? toolsFor([file], tools) : [];
 
-  const close = () => { setFile(null); setData(null); setError(""); setEditing(false); };
+  const source = canBrowse && file ? sourceOf(file) : undefined;
+  const deleter = useDeleter({ onGone: () => goBack("#/browse") });
+  const close = () => { if (cameFrom.current && canGoBack()) return goBack(); setFile(null); setData(null); setError(""); setEditing(false); };
 
   const save = async () => {
     if (!file) return;
@@ -222,7 +229,7 @@ export default function FileView() {
   if (!file) {
     return (
       <main className="narrow">
-        <a href="#/" className="back">← All tools</a>
+        <BackLink />
         <div className="tool-head"><span className="ticon" aria-hidden="true"><Icon name="read" /></span><h1>Open & read a file</h1></div>
         <p className="lead">PDF, text, Markdown, tables (CSV), JSON, XML, web pages, code, pictures, audio, video and ZIP. The file stays on this device.</p>
         <p className="notice" role="note"><span className="tag tag-beta">beta</span> {EARLY_NOTICE}</p>
@@ -236,12 +243,14 @@ export default function FileView() {
 
   return (
     <main className="fv">
-      <button className="back linklike" onClick={close}>← Open another file</button>
+      {deleter.ui}
+      <button className="back linklike" onClick={close}>← {cameFrom.current && canGoBack() ? "Back" : "Open another file"}</button>
       <div className="fv-head">
         <FileIcon name={file.name} size={34} />
         <h1 className="fv-name">{file.name}</h1>
         <span className="tag">{KIND_LABEL[kind]}</span>
         <span className="muted">{formatSize(file.size)}</span>
+        {source && <button className="btn fv-del" onClick={() => deleter.request([{ path: source, name: file.name, size: file.size }])} disabled={deleter.busy}><Icon name="trash" size={16} /> Delete</button>}
         {editable && !editing && <button className="btn" onClick={() => { setDraft(text); setEditing(true); setMsg(""); }}>Edit</button>}
         {editing && <button className="btn primary" onClick={save}>Save</button>}
         {editing && <button className="btn" onClick={() => setEditing(false)}>Done editing</button>}

@@ -3,6 +3,10 @@ import { tools } from "../../core/registry";
 import { DropZone } from "../DropZone";
 import { formatSize } from "../format";
 import { giveFiles, useHandedFiles, usePreset } from "../handoff";
+import { canBrowse, sourceOf } from "../allfiles";
+import { canGoBack, goBack } from "../nav";
+import { BackLink } from "../BackLink";
+import { useDeleter } from "../useDeleter";
 import { useGestureZoom } from "./zoom";
 import { VIEW_EXTS } from "./kinds";
 import { EARLY_NOTICE } from "../Home";
@@ -53,6 +57,9 @@ const THUMB_W = 104;
 export default function Viewer() {
   const handed = useHandedFiles((all) => all.find((f) => extOf(f.name) === ".pdf") ?? null);
   const [file, setFile] = useState<File | null>(handed);
+  const cameFrom = useRef(handed !== null); // opened from another screen (Browse, Home, a tool): closing goes back there
+  const source = canBrowse && file ? sourceOf(file) : undefined; // where the file is on the phone, if it came from Browse
+  const deleter = useDeleter({ onGone: () => goBack("#/browse") });
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [aspect, setAspect] = useState(1.414);
   const [pageW, setPageW] = useState(0); // page width at 100%, in CSS pixels
@@ -172,6 +179,7 @@ export default function Viewer() {
 
   const close = () => {
     if (editor.active && !editor.exit()) return;
+    if (cameFrom.current && canGoBack()) return goBack(); // back to the page you came from, not to an empty start screen
     setDoc(null);
     setFile(null);
     setError("");
@@ -280,7 +288,7 @@ export default function Viewer() {
   if (!file || (!doc && !needPw)) {
     return (
       <main className="narrow">
-        <a href="#/" className="back">← All tools</a>
+        <BackLink />
         <div className="tool-head">
           <span className="ticon" aria-hidden="true"><Icon name="read" /></span>
           <h1>Open & read a PDF</h1>
@@ -300,7 +308,7 @@ export default function Viewer() {
   if (needPw) {
     return (
       <main className="narrow">
-        <button className="back btn ghost" onClick={close}>← Choose another file</button>
+        <button className="back btn ghost" onClick={close}>← {cameFrom.current && canGoBack() ? "Back" : "Choose another file"}</button>
         <h1>{file.name}</h1>
         <form className="panel" onSubmit={(e) => { e.preventDefault(); void load(file, pw); }}>
           <label className="opt">
@@ -370,11 +378,13 @@ export default function Viewer() {
         <button className={"btn pv-editbtn" + (editor.active ? " on" : "")} aria-pressed={editor.active} onClick={() => (editor.active ? editor.exit() : editor.setActive(true))} title="Add text, cover things, highlight">
           <Icon name="pencil" size={16} /> <span>Edit</span>
         </button>
+        {source && <button className="btn pv-delbtn" onClick={() => deleter.request([{ path: source, name: file.name, size: file.size }])} disabled={deleter.busy} aria-label="Delete this file"><Icon name="trash" size={16} /> <span>Delete</span></button>}
         <button className="btn pv-readbtn" onClick={toggleReading} disabled={editor.active} title={editor.active ? "Finish editing first" : "Hide everything except the pages"}>
           <BookIcon /> <span>Reading mode</span>
         </button>
       </div>
 
+      {deleter.ui}
       {editor.active && <EditToolbar editor={editor} onDone={() => void editor.exit()} />}
 
       {searchOpen && (

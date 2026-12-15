@@ -5,7 +5,9 @@ import { Settings } from "./Settings";
 import { About } from "./About";
 import { ToolPage } from "./ToolPage";
 import { App as NativeApp } from "@capacitor/app";
-import { backTarget, canBrowse } from "./allfiles";
+import { canBrowse } from "./allfiles";
+import { canGoBack, onNavigate, restoreScroll } from "./nav";
+import { ToastHost } from "./toast";
 import { applyTheme, initialTheme, onDeviceThemeChange, switchTheme, type Theme } from "./theme";
 import { desktop } from "./desktop";
 
@@ -22,9 +24,11 @@ const QuickMenuIntro = lazy(() => import("./QuickMenuGuide").then((m) => ({ defa
 const useHash = () => {
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
+    history.scrollRestoration = "manual"; // we put each page back where you left it ourselves (see nav.ts)
     const on = () => {
+      const back = onNavigate(location.hash, window.scrollY); // a step back returns to the old scroll place
       setHash(location.hash);
-      window.scrollTo(0, 0);
+      if (back === null) window.scrollTo(0, 0); else restoreScroll(back);
     };
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
@@ -84,8 +88,9 @@ export function App() {
   useEffect(() => {
     if (!canBrowse) return;
     const h = NativeApp.addListener("backButton", () => {
-      const to = backTarget(location.hash);
-      if (to) location.hash = to; else void NativeApp.exitApp();
+      const open = document.querySelector<HTMLElement>(".dlg-back"); // a question box is open: Back closes it first
+      if (open) return open.click();
+      if (canGoBack()) history.back(); else void NativeApp.exitApp(); // from Home (or a fresh start) Back leaves the app
     });
     return () => void h.then((x) => x.remove());
   }, []);
@@ -137,6 +142,7 @@ export function App() {
           <p>Your files never leave this device. No uploads, no accounts, no tracking.</p>
           <p>Designed and built by <strong>SuBHo</strong> · <a href="#/about">About</a> · <a href="#/settings">Settings</a></p>
         </footer>
+      <ToastHost />
       </div>
     </>
   );

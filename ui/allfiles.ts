@@ -5,7 +5,7 @@ export interface Entry { name: string; dir: boolean; size: number; mtime: number
 export interface Doc { path: string; name: string; size: number; mtime: number }
 export interface Listing { path: string; atRoot: boolean; readable: boolean; entries: Entry[] }
 export interface Failure { path: string; reason: string }
-export interface DeleteResult { done: string[]; failed: Failure[] }
+export interface DeleteResult { done: string[]; failed: Failure[]; moved?: { path: string; id: string }[] }
 export interface TrashItem { id: string; name: string; orig: string; size: number; deleted: number }
 interface AllFilesPlugin {
   status(): Promise<{ granted: boolean; root: string }>;
@@ -45,15 +45,8 @@ export function deleteSummary(verb: string, r: DeleteResult): string {
   return (ok + bad).trim() || "Nothing was changed.";
 }
 
-// Where "Back" should go after opening a file from the Browse screen (Android's Back button, see App.tsx).
-let cameFromBrowse = false;
-export const markFromBrowse = (v: boolean) => void (cameFromBrowse = v);
-export const backTarget = (hash: string): string | null => {
-  if (hash === "" || hash === "#/" || hash === "#") return null; // home: Back leaves the app
-  if ((hash === "#/open" || hash === "#/view") && cameFromBrowse) return "#/browse";
-  if (hash === "#/trash") return "#/browse";
-  return "#/";
-};
+// What the Browse list was showing (search words, type tab), so Back from a file finds it as you left it. Memory only.
+export const browseView = { query: "", type: "All" };
 
 // The folder last shown, so Back from a document lands where you were (memory only, forgotten when the app closes).
 export let lastFolder: string | undefined;

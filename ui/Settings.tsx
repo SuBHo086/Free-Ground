@@ -1,3 +1,4 @@
+import { BackLink } from "./BackLink";
 import { useEffect, useState } from "react";
 import { defaultNaming, type NamingPrefs } from "../core/naming";
 import { ACCENTS, applyAccent, setAccent, storedAccent } from "./accent";
@@ -64,7 +65,7 @@ export function Settings() {
 
   return (
     <main className="settings">
-      <a className="back" href="#/">← All tools</a>
+      <BackLink />
       <h1>Settings</h1>
       <p className="muted">Saved only in this browser on this device. Nothing is sent anywhere.</p>
 

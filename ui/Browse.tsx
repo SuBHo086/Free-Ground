@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { allFiles, base64ToBytes, canBrowse, deleteSummary, DOC_EXTS, DOC_TYPES, lastFolder, loadMode, markFromBrowse, rememberFolder, rememberSource, saveMode, scanCache, setScanCache, type BrowseMode, type Doc, type Listing } from "./allfiles";
-import { ConfirmDelete, type How } from "./ConfirmDelete";
+import { allFiles, base64ToBytes, browseView, canBrowse, DOC_EXTS, DOC_TYPES, lastFolder, loadMode, rememberFolder, rememberSource, saveMode, scanCache, setScanCache, type BrowseMode, type Doc, type Listing } from "./allfiles";
+import { useDeleter } from "./useDeleter";
 import { formatSize } from "./format";
 import { giveFiles } from "./handoff";
 import { extOf } from "./looks";
@@ -13,22 +13,20 @@ const parentOf = (p: string) => p.slice(0, p.lastIndexOf("/")) || "/";
 const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 export default function Browse() {
-  useEffect(() => markFromBrowse(false), []);
   const [granted, setGranted] = useState<boolean | null>(null);
   const [list, setList] = useState<Listing | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
-  const [query, setQuery] = useState("");
-  const [type, setType] = useState("All"); // the type tab in "All documents"
+  // Search and type tab are remembered, so coming Back from a file shows the list exactly as you left it.
+  const [query, setQuery] = useState(browseView.query);
+  const [type, setType] = useState(browseView.type); // the type tab in "All documents"
+  useEffect(() => { browseView.query = query; browseView.type = type; }, [query, type]);
   const [mode, setMode] = useState<BrowseMode>(loadMode); // "docs" = one list of every document, "folders" = folder by folder
   const [docs, setDocs] = useState<Doc[] | null>(scanCache?.files ?? null);
   const [truncated, setTruncated] = useState(scanCache?.truncated ?? false);
   // Select mode: tick files, then delete them. Nothing is deleted without the confirm dialog.
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [doomed, setDoomed] = useState<{ path: string; name: string; size: number }[] | null>(null);
-  const [note, setNote] = useState("");
-  const [deleting, setDeleting] = useState(false);
   const stopSelecting = () => { setSelecting(false); setSel(new Set()); };
   const toggle = (path: string) => setSel((s) => { const n = new Set(s); if (n.has(path)) n.delete(path); else n.add(path); return n; });
   const pick = (m: BrowseMode) => { setMode(m); saveMode(m); setQuery(""); stopSelecting(); };
@@ -60,8 +58,7 @@ export default function Browse() {
       const file = new File([base64ToBytes(data) as Uint8Array<ArrayBuffer>], e.name, { lastModified: e.mtime });
       rememberSource(file, path); // so a tool can offer "delete the original after saving"
       giveFiles([file]);
-      markFromBrowse(true);
-      location.hash = "#/open";
+      location.hash = e.name.toLowerCase().endsWith(".pdf") ? "#/view" : "#/open"; // PDFs go straight to the reader
     } catch (err) {
       setError((err as Error).message || "This file could not be opened.");
     } finally {
@@ -69,26 +66,16 @@ export default function Browse() {
     }
   };
 
-  const doDelete = async (how: How) => {
-    if (!doomed) return;
-    const paths = doomed.map((d) => d.path);
-    setDoomed(null);
-    setDeleting(true);
-    try {
-      const r = await (how === "trash" ? allFiles.trash({ paths }) : allFiles.remove({ paths }));
-      const gone = new Set(r.done);
-      if (scanCache) setScanCache({ ...scanCache, files: scanCache.files.filter((d) => !gone.has(d.path)) });
+  const deleter = useDeleter({
+    onGone: (paths) => {
+      const gone = new Set(paths);
       setDocs((d) => (d ? d.filter((x) => !gone.has(x.path)) : d));
       setList((l) => (l ? { ...l, entries: l.entries.filter((e) => !gone.has(join(l.path, e.name))) } : l));
-      setNote(deleteSummary(how === "trash" ? "Moved to the Trash:" : "Deleted for good:", r));
       stopSelecting();
-    } catch (e) {
-      setNote((e as Error).message || "The files could not be deleted.");
-    } finally {
-      setDeleting(false);
-    }
-  };
-  const ask = (items: { path: string; name: string; size: number }[]) => { setNote(""); if (items.length) setDoomed(items); };
+    },
+    onRestored: () => { if (mode === "docs") scan(); else if (list) open(list.path); }, // Undo: look again
+  });
+  const ask = deleter.request;
 
   const rows = useMemo(() => {
     if (!list) return [];
@@ -131,18 +118,12 @@ export default function Browse() {
       <button className={"btn" + (mode === "folders" ? " primary" : "")} aria-pressed={mode === "folders"} onClick={() => pick("folders")}>By folder</button>
     </div>
   );
-  const dialogs = (
-    <>
-      {note && <p className="notice narrow" role="status" aria-live="polite">{note}</p>}
-      {deleting && <p className="muted" aria-live="polite">Working…</p>}
-      {doomed && <ConfirmDelete items={doomed} onCancel={() => setDoomed(null)} onConfirm={(h) => void doDelete(h)} />}
-    </>
-  );
+  const dialogs = deleter.ui;
   const selectBar = (items: { path: string; name: string; size: number }[]) => {
     const chosen = items.filter((i) => sel.has(i.path));
     return !selecting ? (
       <div className="row sel-bar">
-        <button className="btn" onClick={() => { setSelecting(true); setNote(""); }} disabled={items.length === 0}>Select</button>
+        <button className="btn" onClick={() => { setSelecting(true);  }} disabled={items.length === 0}>Select</button>
         <a className="btn" href="#/trash"><Icon name="trash" size={16} /> Trash</a>
       </div>
     ) : (
@@ -150,7 +131,7 @@ export default function Browse() {
         <span className="sel-n" aria-live="polite"><strong>{chosen.length}</strong> selected</span>
         <button className="btn" onClick={() => setSel(new Set(items.map((i) => i.path)))}>Select all ({items.length})</button>
         <button className="btn" disabled={!chosen.length} onClick={() => setSel(new Set())}>Clear</button>
-        <button className="btn danger" disabled={!chosen.length || deleting} onClick={() => ask(chosen)}>Delete…</button>
+        <button className="btn danger" disabled={!chosen.length || deleter.busy} onClick={() => ask(chosen)}>Delete…</button>
         <button className="btn ghost" onClick={stopSelecting}>Done</button>
       </div>
     );
@@ -164,7 +145,7 @@ export default function Browse() {
     </>
   );
   const delBtn = (path: string, name: string, size: number) => !selecting && (
-    <button className="icon browse-del" aria-label={`Delete ${name}`} disabled={busy !== "" || deleting} onClick={() => ask([{ path, name, size }])}><Icon name="trash" size={18} /></button>
+    <button className="icon browse-del" aria-label={`Delete ${name}`} disabled={busy !== "" || deleter.busy} onClick={() => ask([{ path, name, size }])}><Icon name="trash" size={18} /></button>
   );
   const folderOf = (p: string) => parentOf(p).replace(/^\/storage\/emulated\/0/, "Phone storage");
 
@@ -195,8 +176,10 @@ export default function Browse() {
           ))}
         </ul>
         {docs && docRows.length === 0 && !error && <p className="empty">{query ? "Nothing matches." : "No documents found."}</p>}
-        {truncated && <p className="muted">Showing the newest documents only. Use search or By folder to find others.</p>}
-        {docs && <button className="btn" onClick={scan}>Refresh</button>}
+        <div className="browse-foot">
+          {truncated && <p className="muted">Showing the newest documents only. Use search or By folder to find others.</p>}
+          {docs && <button className="btn" onClick={scan}>Refresh</button>}
+        </div>
       </main>
     );
   }

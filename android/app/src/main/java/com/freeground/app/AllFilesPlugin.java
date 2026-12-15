@@ -243,7 +243,7 @@ public class AllFilesPlugin extends Plugin {
         if (!granted()) { call.reject("Access to files has not been allowed yet."); return; }
         try {
             JSONArray index = readIndex();
-            JSArray done = new JSArray(), failed = new JSArray();
+            JSArray done = new JSArray(), failed = new JSArray(), moved = new JSArray();
             JSArray paths = pathsOf(call, "paths");
             for (int i = 0; i < paths.length(); i++) {
                 String p = paths.getString(i);
@@ -259,6 +259,10 @@ public class AllFilesPlugin extends Plugin {
                     e.put("id", id); e.put("name", f.getName()); e.put("orig", f.getPath()); e.put("size", size); e.put("deleted", System.currentTimeMillis());
                     index.put(e);
                     done.put(p);
+                    JSObject m = new JSObject();
+                    m.put("path", p);
+                    m.put("id", id);
+                    moved.put(m);
                 } catch (Exception e) {
                     failed.put(failure(p, "It could not be moved."));
                 }
@@ -267,6 +271,7 @@ public class AllFilesPlugin extends Plugin {
             JSObject r = new JSObject();
             r.put("done", done);
             r.put("failed", failed);
+            r.put("moved", moved);
             call.resolve(r);
         } catch (Exception e) {
             call.reject("The trash could not be used.");

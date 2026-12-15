@@ -555,3 +555,21 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 @media (max-width: 520px) { .browse-sub2 { display: block; } }
 .sel-bar a.btn { text-decoration: none; color: inherit; }
 .trash-end { margin: 14px 0 28px; justify-content: flex-end; }
+.pv-delbtn, .fv-del { display: inline-flex; align-items: center; gap: 6px; color: var(--err); }
+.pv-delbtn { margin-left: 8px; }
+@media (max-width: 520px) { .pv-delbtn span { display: none; } .pv-delbtn { margin-left: 0; padding: 0 10px; } }
+
+/* Room under lists, so the last row and the Refresh button never sit on the window's bottom edge */
+.browse-foot { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 22px 0 28px; text-align: center; }
+.browse-foot .btn { min-width: 140px; }
+.page { padding-bottom: max(48px, calc(env(safe-area-inset-bottom) + 32px)); }
+/* Message bar (Undo) */
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px)); z-index: 60; display: flex; align-items: center; gap: 10px; max-width: min(92vw, 520px); padding: 10px 10px 10px 16px; border-radius: 12px; background: #2b2a33; color: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: .95rem; }
+.toast-text { flex: 1; overflow-wrap: anywhere; }
+.toast-act { border: 0; background: none; color: #c9b8ff; font: inherit; font-weight: 700; padding: 8px 10px; cursor: pointer; }
+.toast-x { border: 0; background: none; color: #bbb; font: inherit; padding: 8px; cursor: pointer; }
+/* Short delete box */
+.dlg-line { margin: 4px 0 10px; font-size: .95rem; }
+.dlg-link { display: block; margin: 12px auto 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .88rem; text-decoration: underline; cursor: pointer; padding: 6px; }
+.dlg-list { list-style: none; padding-left: 0; }
+.dlg-list li { padding: 2px 0; }
