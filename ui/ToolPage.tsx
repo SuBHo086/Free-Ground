@@ -11,6 +11,8 @@ import { formatSize } from "./format";
 import { loadNaming, saveNaming } from "./prefs";
 import { canReplaceInPlace, saveFile } from "./save";
 import { Icon } from "./icons";
+import { FileIcon } from "./FileIcon";
+import { ResultPreview } from "./ResultPreview";
 
 /** The first sentence of a description: the one line shown under the tool's name. */
 const firstSentence = (d: string) => d.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? d;
@@ -247,6 +249,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
             <ul className="files">
               {files.map((f, i) => (
                 <li key={`${f.name}-${i}`}>
+                  <FileIcon name={f.name} size={26} />
                   <span className="fname">{f.name} <span className="muted">({formatSize(f.size)})</span></span>
                   {tool.multiple && (
                     <>
@@ -305,6 +308,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       {results && !results.every((r) => r.unchanged) && (
         <section className="result result-card" aria-label="Result">
           <h2 className="done">Ready to save</h2>
+          <ResultPreview outs={results} ins={files} />
           {results.map((o, i) => (
             <p key={i} className="outname">{nameOf(o, i)}{results.length > 1 && <span className="muted"> · {results.length === files.length && `${formatSize(files[i]!.size)} → `}{formatSize(o.data.length)}</span>}</p>
           ))}

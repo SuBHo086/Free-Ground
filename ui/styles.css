@@ -504,3 +504,22 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .ed-wbtns { justify-content: flex-end; }
 .ed-whint { margin: 0; font-size: 0.8rem; }
 .ed-rep { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+
+/* File-type icons */
+.fileicon { flex: none; display: block; }
+.ready-check { position: relative; }
+.ready-type { position: absolute; right: -22px; bottom: -8px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+.fv-head .fileicon { align-self: center; }
+
+/* Preview on the result page */
+.rp { margin: 8px 0 14px; }
+.rp-compare, .rp-grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.rp figure { margin: 0; max-width: 100%; }
+.rp figcaption { font-size: .82rem; margin-top: 4px; overflow-wrap: anywhere; max-width: 160px; }
+.rp-compare figcaption { max-width: none; }
+.rp-ok { color: var(--ok); font-weight: 600; }
+.rp-tap { display: block; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: zoom-in; overflow: hidden; }
+.rp-after { border: 2px solid var(--ok); }
+.rp-wait { display: grid; place-items: center; color: var(--muted, #888); background: var(--surface); }
+.rp-pager { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.rp-hint { font-size: .8rem; margin: 6px 0 0; }

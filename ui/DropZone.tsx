@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { formatSize } from "./format";
 import { Icon } from "./icons";
+import { FileIcon } from "./FileIcon";
 
 interface Props {
   accept: string[];
@@ -48,7 +49,7 @@ export function DropZone({ accept, multiple, onFiles, hero, picked, nextId }: Pr
     const one = picked.length === 1;
     return (
       <div className={`drop drop-ready${hero ? " hero-drop" : ""}${over ? " drop-over" : ""}`} {...drag} aria-live="polite">
-        <span className="ready-check" aria-hidden="true"><Icon name="check" size={26} /></span>
+        <span className="ready-check" aria-hidden="true"><Icon name="check" size={26} />{one && <span className="ready-type"><FileIcon name={picked[0]!.name} size={30} /></span>}</span>
         <p className="ready-name">{one ? picked[0]!.name : `${picked.length} files`}</p>
         <p className="ready-line"><strong>Ready</strong> · {formatSize(picked.reduce((s, f) => s + f.size, 0))}</p>
         <div className="ready-actions">

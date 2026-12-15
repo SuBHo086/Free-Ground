@@ -4,6 +4,7 @@ import { formatSize } from "./format";
 import { giveFiles } from "./handoff";
 import { extOf } from "./looks";
 import { Icon } from "./icons";
+import { FileIcon } from "./FileIcon";
 
 // "Browse this phone": a separate screen (Android app only) to find and open documents without the file manager.
 const join = (dir: string, name: string) => dir.replace(/\/$/, "") + "/" + name;
@@ -118,7 +119,7 @@ export default function Browse() {
           {docRows.map((d) => (
             <li key={d.path}>
               <button className="browse-row browse-doc" disabled={busy !== ""} onClick={() => void openFile(d.path, d)}>
-                <span className="browse-ic"><Icon name="file" /></span>
+                <span className="browse-ic"><FileIcon name={d.name} size={30} /></span>
                 <span className="browse-name">{d.name}<span className="muted browse-sub">{folderOf(d.path)}</span></span>
                 <span className="muted browse-meta">{busy === d.name ? "Opening…" : `${formatSize(d.size)} · ${when(d.mtime)}`}</span>
               </button>
@@ -150,7 +151,7 @@ export default function Browse() {
         {rows.map((e) => (
           <li key={e.name}>
             <button className="browse-row" disabled={busy !== ""} onClick={() => (e.dir ? open(join(list!.path, e.name)) : void openFile(join(list!.path, e.name), e))}>
-              <span className="browse-ic"><Icon name={e.dir ? "folder" : "file"} /></span>
+              <span className="browse-ic">{e.dir ? <Icon name="folder" /> : <FileIcon name={e.name} size={30} />}</span>
               <span className="browse-name">{e.name}</span>
               <span className="muted browse-meta">{busy === e.name ? "Opening…" : e.dir ? "" : `${formatSize(e.size)} · ${when(e.mtime)}`}</span>
             </button>

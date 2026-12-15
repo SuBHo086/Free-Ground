@@ -15,6 +15,7 @@ import { EDITABLE, KIND_LABEL, kindOf, VIEW_EXTS, type Kind } from "./kinds";
 import { decodeText, guessDelimiter, parseCsv } from "./text";
 import { jsonNode, Tree, xmlNode, type TreeNode } from "./tree";
 import { Icon } from "../icons";
+import { FileIcon } from "../FileIcon";
 
 type Parsed = { tree: TreeNode } | { error: string };
 
@@ -237,6 +238,7 @@ export default function FileView() {
     <main className="fv">
       <button className="back linklike" onClick={close}>← Open another file</button>
       <div className="fv-head">
+        <FileIcon name={file.name} size={34} />
         <h1 className="fv-name">{file.name}</h1>
         <span className="tag">{KIND_LABEL[kind]}</span>
         <span className="muted">{formatSize(file.size)}</span>

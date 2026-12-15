@@ -66,3 +66,6 @@ export const KIND_LABEL: Record<Kind, string> = {
 
 /** Kinds we can change and save in the viewer (plain text underneath). */
 export const EDITABLE: Kind[] = ["text", "markdown", "json", "csv", "code"];
+
+/** The kind from the file's name alone (for lists, where the bytes are not read). */
+export const kindByName = (name: string): Kind => BY_EXT[name.includes(".") ? name.slice(name.lastIndexOf(".")).toLowerCase() : ""] ?? "unknown";
