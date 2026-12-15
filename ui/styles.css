@@ -573,3 +573,24 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .dlg-link { display: block; margin: 12px auto 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: .88rem; text-decoration: underline; cursor: pointer; padding: 6px; }
 .dlg-list { list-style: none; padding-left: 0; }
 .dlg-list li { padding: 2px 0; }
+
+/* Home layout (Android app): Long = one tile per row, Standard = as before, Compact = small icon-and-name tiles */
+[data-home="long"] .grid { grid-template-columns: 1fr; grid-auto-rows: auto; gap: 10px; }
+[data-home="long"] .card { flex-direction: row; align-items: center; gap: 14px; padding: 14px 16px; min-height: 0; }
+[data-home="long"] .card-desc { display: block; font-size: .9rem; margin-top: 2px; }
+[data-home="compact"] .grid { grid-template-columns: repeat(3, 1fr); grid-auto-rows: auto; gap: 8px; }
+[data-home="compact"] .card { align-items: center; text-align: center; gap: 6px; padding: 10px 4px; min-height: 0; }
+[data-home="compact"] .card-desc, [data-home="compact"] .card .tag { display: none; }
+[data-home="compact"] .card-title { justify-content: center; font-size: .8rem; line-height: 1.25; }
+@media (max-width: 340px) { [data-home="compact"] .grid { grid-template-columns: repeat(2, 1fr); } }
+/* The three little pictures in Settings */
+.hl { display: grid; gap: 10px; }
+.hl-opt { display: grid; grid-template-columns: 84px 1fr; grid-template-rows: auto auto; column-gap: 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: var(--surface); }
+.hl-opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.hl-opt:has(:focus-visible) { outline: 2px solid var(--accent); }
+.hl-prev { grid-row: 1 / span 2; display: grid; gap: 4px; padding: 6px; border-radius: 8px; background: var(--bg, #f5f1ec); }
+.hl-prev i { display: block; border-radius: 3px; background: var(--accent); opacity: .55; }
+.hl-long { grid-template-columns: 1fr; } .hl-long i { height: 11px; }
+.hl-standard { grid-template-columns: 1fr 1fr; } .hl-standard i { height: 16px; }
+.hl-compact { grid-template-columns: repeat(3, 1fr); } .hl-compact i { height: 14px; }
+[data-home="compact"] .home-phone .card { flex-direction: row; text-align: left; padding: 10px 14px; gap: 12px; } [data-home="compact"] .home-phone .card-title { justify-content: flex-start; font-size: .95rem; }

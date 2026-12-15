@@ -8,6 +8,9 @@ import { App as NativeApp } from "@capacitor/app";
 import { canBrowse } from "./allfiles";
 import { canGoBack, onNavigate, restoreScroll } from "./nav";
 import { ToastHost } from "./toast";
+import { applyHomeLayout } from "./homeLayout";
+
+applyHomeLayout(); // the home tile style chosen in Settings (Android only), set before the first screen is drawn
 import { applyTheme, initialTheme, onDeviceThemeChange, switchTheme, type Theme } from "./theme";
 import { desktop } from "./desktop";
 

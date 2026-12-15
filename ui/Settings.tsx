@@ -1,4 +1,6 @@
 import { BackLink } from "./BackLink";
+import { canBrowse } from "./allfiles";
+import { applyHomeLayout, HOME_LAYOUTS, loadHomeLayout, saveHomeLayout, type HomeLayout } from "./homeLayout";
 import { useEffect, useState } from "react";
 import { defaultNaming, type NamingPrefs } from "../core/naming";
 import { ACCENTS, applyAccent, setAccent, storedAccent } from "./accent";
@@ -16,6 +18,7 @@ export function Settings() {
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>(() => storedTheme() ?? "device");
   const [naming, setNaming] = useState<NamingPrefs>(loadNaming);
   const [cleared, setCleared] = useState(false);
+  const [home, setHome] = useState<HomeLayout>(loadHomeLayout);
   const replaceOk = canReplaceInPlace();
 
   // The header's day/night button can change the theme while this page is open.
@@ -57,6 +60,8 @@ export function Settings() {
     }
     applyAccent("purple");
     setAccentState("purple");
+    setHome("standard");
+    applyHomeLayout("standard");
     setNaming(defaultNaming);
     setThemeChoice("device");
     followDevice(setTheme);
@@ -75,6 +80,8 @@ export function Settings() {
           <QuickMenuGuide heading={false} />
         </fieldset>
       )}
+
+      {canBrowse && <HomeLayoutPicker now={home} onPick={(l) => { setHome(l); saveHomeLayout(l); setCleared(false); }} />}
 
       <fieldset>
         <legend>Colour</legend>
@@ -125,5 +132,24 @@ export function Settings() {
         <p aria-live="polite" className="saved">{cleared ? "Done. Everything is back to the start." : ""}</p>
       </fieldset>
     </main>
+  );
+}
+
+/** Android: how the tool tiles look on the home screen. Each choice shows a tiny picture of itself. */
+function HomeLayoutPicker({ now, onPick }: { now: HomeLayout; onPick: (l: HomeLayout) => void }) {
+  return (
+    <fieldset>
+      <legend>Home screen tiles</legend>
+      <div className="hl" role="radiogroup" aria-label="Home screen tiles">
+        {HOME_LAYOUTS.map((l) => (
+          <label key={l.id} className={`hl-opt${now === l.id ? " on" : ""}`}>
+            <input type="radio" name="homelayout" className="vh" checked={now === l.id} onChange={() => onPick(l.id)} />
+            <span className={`hl-prev hl-${l.id}`} aria-hidden="true">{Array.from({ length: l.id === "compact" ? 6 : l.id === "long" ? 3 : 4 }, (_, i) => <i key={i} />)}</span>
+            <strong>{l.name}</strong>
+            <span className="muted">{l.hint}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
