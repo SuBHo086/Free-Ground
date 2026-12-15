@@ -554,3 +554,4 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .browse-sub2 { display: none; }
 @media (max-width: 520px) { .browse-sub2 { display: block; } }
 .sel-bar a.btn { text-decoration: none; color: inherit; }
+.trash-end { margin: 14px 0 28px; justify-content: flex-end; }

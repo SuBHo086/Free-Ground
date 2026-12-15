@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { allFiles, canBrowse, deleteSummary, setScanCache, type TrashItem } from "./allfiles";
 import { ConfirmDelete } from "./ConfirmDelete";
 import { FileIcon } from "./FileIcon";
-import { Icon } from "./icons";
 import { formatSize } from "./format";
 
 // Free Ground Trash (Android): files moved here from Browse wait until you restore them or delete them for good.
@@ -61,11 +60,6 @@ export default function Trash() {
             <button className="btn" onClick={() => setSel(new Set(items.map((i) => i.id)))}>Select all ({items.length})</button>
             <button className="btn" disabled={!chosen.length} onClick={() => setSel(new Set())}>Clear</button>
           </div>
-          <div className="row sel-bar trash-bar">
-            <button className="btn primary" disabled={!chosen.length || busy} onClick={() => void restore(chosen)}>Restore</button>
-            <button className="btn danger" disabled={!chosen.length || busy} onClick={() => setAsk(chosen)}>Delete for good…</button>
-            <button className="btn ghost" disabled={busy} onClick={() => setAsk(items)}>Empty Trash…</button>
-          </div>
           <ul className="browse-list">
             {items.map((i) => (
               <li key={i.id}>
@@ -74,11 +68,14 @@ export default function Trash() {
                   <span className="browse-ic"><FileIcon name={i.name} size={30} /></span>
                   <span className="browse-name">{i.name}<span className="muted browse-sub">{formatSize(i.size)} · deleted {when(i.deleted)}</span><span className="muted browse-sub">from {folderOf(i.orig)}</span></span>
                 </button>
-                <button className="icon browse-restore" aria-label={`Restore ${i.name}`} disabled={busy} onClick={() => void restore([i])}><Icon name="undo" size={18} /></button>
-                <button className="icon browse-del" aria-label={`Delete ${i.name} for good`} disabled={busy} onClick={() => setAsk([i])}><Icon name="trash" size={18} /></button>
               </li>
             ))}
           </ul>
+          <div className="row sel-bar trash-bar trash-end">
+            <button className="btn primary" disabled={!chosen.length || busy} onClick={() => void restore(chosen)}>Restore</button>
+            <button className="btn danger" disabled={!chosen.length || busy} onClick={() => setAsk(chosen)}>Delete for good…</button>
+            <button className="btn ghost" disabled={busy} onClick={() => setAsk(items)}>Empty Trash…</button>
+          </div>
         </>
       )}
       {ask && <ConfirmDelete items={ask.map((i) => ({ name: i.name, size: i.size }))} allowTrash={false} forGood onCancel={() => setAsk(null)} onConfirm={() => void erase(ask)} />}
