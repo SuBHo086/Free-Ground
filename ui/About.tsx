@@ -12,7 +12,6 @@ const DEV = {
   line: "Student and builder · India",
   why: "I wanted a place where a PDF can be merged, shrunk or read with no account, no upload and no internet, even on a cheap phone.",
   links: [
-    { label: "Source code", value: "github.com/SuBHo086/Free-Ground" },
     { label: "Website", value: "free-ground.vercel.app" },
   ],
 };

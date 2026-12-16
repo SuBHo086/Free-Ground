@@ -703,3 +703,5 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .settings { max-width: 960px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-items: start; }
 .settings > .back, .settings > h1, .settings > p, .settings > .quick { grid-column: 1 / -1; }
 @media (max-width: 760px) { .settings { grid-template-columns: 1fr; } }
+label.btn { position: relative; } /* a hidden file input inside must stay inside its button, never cover the page */
+.hl-opt { position: relative; }

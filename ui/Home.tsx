@@ -61,13 +61,13 @@ export function Home({ notFound }: { notFound: boolean }) {
   return (
     <main>
       {notFound && <p className="notice narrow" role="alert">That tool does not exist.</p>}
-      <section className="shelf-hero">
+      {(!searching || dropped.length > 0) && <section className="shelf-hero">
         <div className="sh-text">
           <h1 className="display">What are you working with?</h1>
           <p className="sub">Drop any file here, or pick its format below. Everything happens on this device.</p>
         </div>
         <DropZone hero accept={ALL_ACCEPT} multiple onFiles={onFiles} picked={dropped} nextId="for-file" />
-      </section>
+      </section>}
 
       {desktop && (
         <section className="home-qm" aria-label="Quick menu">
