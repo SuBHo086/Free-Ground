@@ -656,3 +656,16 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .shelf-hero .stack { transform: scale(.8); margin: -6px auto -4px; }
 .shelf-hero .display { font-size: clamp(1.8rem, 3.6vw, 2.6rem); margin: 0 0 6px; }
 @media (max-width: 760px) { .shelf-hero { grid-template-columns: 1fr; gap: 12px; } }
+
+/* ---- Tool page and result: two columns on wide screens, stacked on phones ---- */
+.tp { max-width: 1040px; margin: 0 auto; }
+.tp .lead { margin: 4px 0 14px; }
+.tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.tp-grid .drop { margin-top: 0; }
+.tp-side > :first-child { margin-top: 0; }
+.tp-priv { display: flex; align-items: center; gap: 6px; font-size: .88rem; margin: 10px 2px; }
+.tp-side .btn.big { width: 100%; justify-content: center; }
+.rs-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; align-items: start; }
+.rs-pre h2.done { margin-top: 0; }
+.rs-act .btn.big { width: 100%; justify-content: center; }
+@media (max-width: 860px) { .tp-grid, .rs-grid { grid-template-columns: 1fr; gap: 12px; } }

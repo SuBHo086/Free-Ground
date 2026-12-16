@@ -244,7 +244,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
   ];
 
   return (
-    <main className="narrow">
+    <main className="tp">
       <BackLink />
       <div className="tool-head">
         <span className="ticon" aria-hidden="true"><Icon name={toolIcon(tool)} /></span>
@@ -254,7 +254,8 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       <p className="lead">{firstSentence(tool.description)}</p>
 
       {!results && (
-        <>
+        <div className="tp-grid">
+          <div className="tp-files">
           <DropZone accept={tool.accept} multiple={tool.multiple} onFiles={onFiles} />
           {files.length > 0 && (
             <ul className="files">
@@ -273,6 +274,9 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
               ))}
             </ul>
           )}
+          <p className="muted tp-priv"><Icon name="check" size={14} /> Nothing is uploaded. Everything happens on this device.</p>
+          </div>
+          <div className="tp-side">
           {tool.options && (
             <div className="panel">
               {basicOpts.map(field)}
@@ -297,7 +301,8 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
           {files.length > 0 && files.length < tool.minFiles && (
             <p className="muted">Add at least {tool.minFiles} files.</p>
           )}
-        </>
+          </div>
+        </div>
       )}
 
       {results && results.every((r) => r.unchanged) && (
@@ -317,9 +322,12 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       )}
 
       {results && !results.every((r) => r.unchanged) && (
-        <section className="result result-card" aria-label="Result">
-          <h2 className="done">Ready to save</h2>
-          <ResultPreview outs={results} ins={files} />
+        <section className="result result-card rs-grid" aria-label="Result">
+          <div className="rs-pre">
+            <h2 className="done">Ready to save</h2>
+            <ResultPreview outs={results} ins={files} />
+          </div>
+          <div className="rs-act">
           {results.map((o, i) => (
             <p key={i} className="outname">{nameOf(o, i)}{results.length > 1 && <span className="muted"> · {results.length === files.length && `${formatSize(files[i]!.size)} → `}{formatSize(o.data.length)}</span>}</p>
           ))}
@@ -360,6 +368,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
           <div className="row">
             <button className="btn" onClick={() => { setResults(null); setSaveMsg(""); }}>Back</button>
             <button className="btn" onClick={() => { setResults(null); setFiles([]); setSaveMsg(""); }}>Start over</button>
+          </div>
           </div>
         </section>
       )}
