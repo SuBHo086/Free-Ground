@@ -34,11 +34,8 @@ export function Home({ notFound }: { notFound: boolean }) {
     return () => window.removeEventListener("fg-picked", on);
   }, []);
 
-  // Ctrl+K (or "/") puts the cursor in search: the header box on wide screens, the one on this page on phones.
-  const focusSearch = useCallback(() => {
-    const header = document.querySelector<HTMLInputElement>(".top-search input");
-    (header && header.offsetParent ? header : search.current)?.focus();
-  }, []);
+  // Ctrl+K (or "/") puts the cursor in the search box on this page.
+  const focusSearch = useCallback(() => search.current?.focus(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
@@ -107,15 +104,11 @@ export function Home({ notFound }: { notFound: boolean }) {
         </section>
       )}
 
-      <input
-        ref={search}
-        className="search home-search"
-        type="search"
-        placeholder="Search tools, e.g. merge"
-        aria-label="Search tools"
-        value={query}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <label className="home-search">
+        <Icon name="search" size={18} />
+        <input ref={search} type="search" placeholder="Search tools, e.g. merge" aria-label="Search tools" value={query} onChange={(e) => setSearch(e.target.value)} />
+        <span className="kbd" aria-hidden="true">Ctrl K</span>
+      </label>
 
       {searching ? (
         <>

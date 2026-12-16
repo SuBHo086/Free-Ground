@@ -11,9 +11,7 @@ import { ToastHost } from "./toast";
 import { Footer } from "./Footer";
 import { FormatPage } from "./FormatPage";
 import { formatById } from "./shelf";
-import { pickToHome } from "./pickFiles";
-import { requestSearchFocus, setSearch, useSearch } from "./searchStore";
-import { Icon } from "./icons";
+import { requestSearchFocus } from "./searchStore";
 import { applyHomeLayout } from "./homeLayout";
 
 applyHomeLayout(); // the home tile style chosen in Settings (Android only), set before the first screen is drawn
@@ -91,38 +89,15 @@ function ThemeButton() {
   );
 }
 
-/** The search box in the header (wide screens) and the search button (phones): both lead to the results on Home. */
-function HeaderSearch() {
-  const q = useSearch();
-  const toHome = () => { if (location.hash !== "" && location.hash !== "#/") location.hash = "#/"; };
-  return (
-    <>
-      <label className="top-search">
-        <Icon name="search" size={15} />
-        <input type="search" placeholder="Search tools, e.g. merge" aria-label="Search tools" value={q} onChange={(e) => { setSearch(e.target.value); toHome(); }} />
-        <span className="kbd" aria-hidden="true">Ctrl K</span>
-      </label>
-      <button className="theme-btn top-search-btn" aria-label="Search tools" onClick={() => { toHome(); requestSearchFocus(); }}><Icon name="search" /></button>
-    </>
-  );
-}
-
-/** "+ Open file" in the header: pick files anywhere, and land on Home with the list of tools for them. */
-function OpenFile() {
-  return (
-    <label className="btn primary top-open">
-      <Icon name="plus" size={16} /> <span>Open file</span>
-      <input className="vh" type="file" multiple onChange={(e) => {
-        const f = [...(e.target.files ?? [])];
-        e.target.value = "";
-        pickToHome(f);
-      }} />
-    </label>
-  );
-}
-
 export function App() {
   const hash = useHash();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (location.hash !== "" && location.hash !== "#/" && e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); location.hash = "#/"; requestSearchFocus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // Android Back: step back through the app screens (home leaves the app), instead of closing it from deep inside.
   useEffect(() => {
     if (!canBrowse) return;
@@ -152,10 +127,8 @@ export function App() {
         <div className="top-in">
           <a className="brand" href="#/"><img className="logo" src="icons/icon-192.png" alt="" width="28" height="28" />Free Ground</a>
           {hash !== "" && hash !== "#/" && <span className="top-sep" aria-hidden="true" />}
-          <HeaderSearch />
           <span className="top-where">{viewing ? "Reader" : browsing ? "Browse this phone" : trashing ? "Trash" : format ? format.name : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : ""}</span>
           <span className="top-right">
-            <OpenFile />
             <a className="theme-btn" href="#/settings" aria-label="Settings" title="Settings"><Gear /></a>
             <ThemeButton />
           </span>

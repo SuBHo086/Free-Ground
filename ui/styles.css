@@ -615,8 +615,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .shelf-hero .display { margin: 0 0 4px; text-align: left; }
 .shelf-hero .sub { margin: 0 0 14px; text-align: left; }
 .shelf-hero .drop { background: color-mix(in srgb, var(--surface) 60%, transparent); }
-.home-search { display: none; margin: 16px 0 0; }
-@media (max-width: 760px) { .home-search { display: block; } .shelf-hero { padding: 16px 14px; } }
+@media (max-width: 760px) { .shelf-hero { padding: 16px 14px; } }
 .shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 @media (max-width: 600px) { .shelf { grid-template-columns: 1fr 1fr; gap: 10px; } }
 .fold { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); color: var(--fg); text-decoration: none; }
@@ -705,3 +704,9 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 @media (max-width: 760px) { .settings { grid-template-columns: 1fr; } }
 label.btn { position: relative; } /* a hidden file input inside must stay inside its button, never cover the page */
 .hl-opt { position: relative; }
+
+/* The search field on Home, under the main box */
+.home-search { position: relative; display: flex; align-items: center; gap: 10px; margin: 16px 0 4px; padding: 0 14px; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--muted); }
+.home-search:focus-within { border-color: var(--accent); }
+.home-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--fg); outline: none; padding: 10px 0; }
+@media (max-width: 760px) { .home-search .kbd { display: none; } }
