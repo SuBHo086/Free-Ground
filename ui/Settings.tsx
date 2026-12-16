@@ -1,6 +1,7 @@
 import { BackLink } from "./BackLink";
 import { clearRecent, recentEnabled, setRecentEnabled } from "./recent";
-import { canBrowse } from "./allfiles";
+import { allFiles, canBrowse } from "./allfiles";
+import { VERSION } from "./version";
 import { applyHomeLayout, HOME_LAYOUTS, loadHomeLayout, saveHomeLayout, type HomeLayout } from "./homeLayout";
 import { useEffect, useState } from "react";
 import { defaultNaming, type NamingPrefs } from "../core/naming";
@@ -85,6 +86,7 @@ export function Settings() {
         </fieldset>
       )}
 
+      {canBrowse && <PhoneFiles />}
       {canBrowse && <HomeLayoutPicker now={home} onPick={(l) => { setHome(l); saveHomeLayout(l); setCleared(false); }} />}
 
       <fieldset>
@@ -98,7 +100,7 @@ export function Settings() {
             </label>
           ))}
         </div>
-        <p className="hint">Purple is the colour of the app icon. The others come from the Free Ground design concepts.</p>
+        <p className="hint">Terracotta is the default. Purple is the colour of the app icon.</p>
       </fieldset>
 
       <fieldset>
@@ -140,6 +142,15 @@ export function Settings() {
         <p className="hint">You can still change this on each tool before saving.</p>
       </fieldset>
 
+      <fieldset className="app-card">
+        <legend>About this app</legend>
+        <div className="app-row">
+          <img src="icons/icon-192.png" width="40" height="40" alt="" />
+          <div><strong>Free Ground</strong> <span className="muted">v{VERSION}</span><p className="hint">Designed and built by SuBHo. Free, offline, no tracking.</p></div>
+          <a className="btn" href="#/about">About</a>
+        </div>
+      </fieldset>
+
       <fieldset>
         <legend>Forget my settings</legend>
         <p className="hint">Removes everything Free Ground has stored in this browser (only these settings: we never store your files).</p>
@@ -165,6 +176,25 @@ function HomeLayoutPicker({ now, onPick }: { now: HomeLayout; onPick: (l: HomeLa
           </label>
         ))}
       </div>
+    </fieldset>
+  );
+}
+
+/** Android: is the app allowed to see files, and what is waiting in the Trash. */
+function PhoneFiles() {
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  const [trashed, setTrashed] = useState<number | null>(null);
+  useEffect(() => {
+    void allFiles.status().then((s) => setAllowed(s.granted)).catch(() => setAllowed(false));
+    void allFiles.trashList().then((r) => setTrashed(r.items.length)).catch(() => setTrashed(null));
+  }, []);
+  return (
+    <fieldset>
+      <legend>Files on this phone</legend>
+      <div className="kv"><span>Access to your files</span><strong className={allowed ? "ok" : ""}>{allowed === null ? "…" : allowed ? "Allowed" : "Not allowed"}</strong></div>
+      {allowed === false && <button className="btn" onClick={() => void allFiles.request()}>Allow access</button>}
+      <div className="kv"><span>Trash</span><a href="#/trash">{trashed === null ? "Open" : `${trashed} ${trashed === 1 ? "file" : "files"}`} ›</a></div>
+      <p className="hint">Free Ground only deletes a file when you pick it and confirm, and it goes to the Trash first.</p>
     </fieldset>
   );
 }

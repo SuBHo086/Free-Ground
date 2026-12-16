@@ -669,3 +669,37 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .rs-pre h2.done { margin-top: 0; }
 .rs-act .btn.big { width: 100%; justify-content: center; }
 @media (max-width: 860px) { .tp-grid, .rs-grid { grid-template-columns: 1fr; gap: 12px; } }
+
+/* ---- About: developer card ---- */
+.about { max-width: 820px; margin: 0 auto; }
+.about-hero { display: flex; gap: 16px; align-items: center; background: var(--p1); border-radius: 16px; padding: 16px 20px; margin: 8px 0 12px; }
+.about-hero img { border-radius: 16px; flex: none; }
+.about-hero h1 { margin: 0; }
+.about-hero p { margin: 2px 0 0; }
+.dev { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.dev-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.dev-card h3 { margin: 14px 0 4px; font-size: .95rem; }
+.dev-head { display: flex; gap: 14px; align-items: center; }
+.dev-head p { margin: 0; }
+.dev-av { width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-weight: 700; font-size: 1.2rem; flex: none; }
+.dev-name { font-family: var(--serif); font-size: 1.5rem; margin: 0; }
+.dev-line { font-size: .85rem; }
+.dev-links { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.dev-links li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dev-links code { flex: 1; min-width: 0; overflow-wrap: anywhere; user-select: all; }
+.dev-links .btn { min-height: 34px; padding: 0 12px; font-size: .85rem; }
+.dev-libs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: .92rem; }
+.dev-note { font-size: .85rem; }
+@media (max-width: 700px) { .dev { grid-template-columns: minmax(0, 1fr); } }
+.dev-card .dev-name { margin: 0; }
+.kv { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
+.kv .ok { color: var(--ok); }
+.app-row { display: flex; align-items: center; gap: 12px; }
+.app-row img { border-radius: 10px; flex: none; }
+.app-row > div { flex: 1; min-width: 0; }
+.app-row .hint { margin: 2px 0 0; }
+.app-row a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+/* Settings: two columns on wide screens */
+.settings { max-width: 960px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; align-items: start; }
+.settings > .back, .settings > h1, .settings > p, .settings > .quick { grid-column: 1 / -1; }
+@media (max-width: 760px) { .settings { grid-template-columns: 1fr; } }

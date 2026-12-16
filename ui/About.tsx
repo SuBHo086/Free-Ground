@@ -1,10 +1,80 @@
-// About Free Ground: why it exists and who built it. Plain text only, no links out, nothing loaded.
+// About Free Ground: why it exists and who built it. No links that leave the app: addresses are shown as text with a Copy button.
+import { useState } from "react";
 import { BackLink } from "./BackLink";
+import { showToast } from "./toast";
+import { VERSION } from "./version";
+
+// The words about the developer: edit them here.
+const DEV = {
+  name: "SuBHo",
+  initials: "SB",
+  role: "Designer and builder of Free Ground",
+  line: "Student and builder · India",
+  why: "I wanted a place where a PDF can be merged, shrunk or read with no account, no upload and no internet, even on a cheap phone.",
+  links: [
+    { label: "Source code", value: "github.com/SuBHo086/Free-Ground" },
+    { label: "Website", value: "free-ground.vercel.app" },
+  ],
+};
+const BUILT_WITH: [string, string, string][] = [
+  ["pdf.js", "Apache-2.0", "shows PDF pages"],
+  ["MuPDF", "AGPL-3.0", "edits words and removes text"],
+  ["pdf-lib", "MIT", "saves PDFs"],
+  ["React", "MIT", "the screens"],
+  ["Tauri and Capacitor", "MIT / Apache-2.0", "the Windows and Android apps"],
+  ["Fontsource fonts", "OFL-1.1", "the 51 fonts for editing; each licence is included"],
+];
+
+function Developer() {
+  const [copied, setCopied] = useState("");
+  const copy = (v: string) => {
+    void navigator.clipboard?.writeText(v).then(() => { setCopied(v); showToast("Copied"); }, () => showToast("Couldn't copy. Select the text instead."));
+  };
+  return (
+    <div className="dev">
+      <section className="dev-card" aria-label="The developer">
+        <div className="dev-head">
+          <span className="dev-av" aria-hidden="true">{DEV.initials}</span>
+          <div>
+            <h2 className="dev-name">{DEV.name}</h2>
+            <p className="muted">{DEV.role}</p>
+            <p className="muted dev-line">{DEV.line}</p>
+          </div>
+        </div>
+        <h3>Why I built this</h3>
+        <p>{DEV.why}</p>
+        <ul className="dev-links">
+          {DEV.links.map((l) => (
+            <li key={l.label}>
+              <span className="muted">{l.label}</span>
+              <code>{l.value}</code>
+              <button className="btn" onClick={() => copy(l.value)}>{copied === l.value ? "Copied" : "Copy"}</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="dev-card" aria-label="Built with">
+        <h3>Built with</h3>
+        <ul className="dev-libs">
+          {BUILT_WITH.map(([n, lic, what]) => <li key={n}><strong>{n}</strong> <span className="muted">· {lic} · {what}</span></li>)}
+        </ul>
+        <p className="muted dev-note">Free Ground is open source, so these libraries and their licences stay open too.</p>
+      </section>
+    </div>
+  );
+}
+
 export function About() {
   return (
     <main className="about">
       <BackLink />
-      <h1>About Free Ground</h1>
+      <div className="about-hero">
+        <img src="icons/icon-192.png" width="64" height="64" alt="" />
+        <div>
+          <h1>Free Ground</h1>
+          <p className="muted">Free, offline tools for the documents you already have · v{VERSION}</p>
+        </div>
+      </div>
 
       <h2>Why it exists</h2>
       <p>
@@ -34,7 +104,7 @@ export function About() {
       </p>
 
       <h2>Who built it</h2>
-      <p>Free Ground is designed and built by <strong>SuBHo</strong>.</p>
+      <Developer />
     </main>
   );
 }
