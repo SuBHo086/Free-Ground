@@ -32,7 +32,8 @@ export function squeezePlan(s: number):
     return { mode: "smart", maxSide: Math.round(2400 - 1200 * t), quality: 0.8 - 0.3 * t };
   }
   const t = (v - 60) / 40;
-  return { mode: "strong", dpi: Math.round(150 - 100 * t), quality: 0.75 - 0.5 * t };
+  // Never below ~110 dpi / 55% quality: lower than that, small print (marksheets, bills) turns to mush.
+  return { mode: "strong", dpi: Math.round(150 - 40 * t), quality: 0.75 - 0.2 * t };
 }
 
 /**
@@ -137,9 +138,9 @@ const STRONG: Record<string, { dpi: number; quality: number }> = {
 };
 // Steps tried, best first, when the user asks for "smaller than ___ KB".
 // shortcut: redraws the whole file per step (12-page newspaper, all 7 steps: ~30 s); guess the step from page 1 if users find it slow.
+// The last step is the readability floor: it stops here and says so, instead of going on to unreadable pages.
 const LADDER = [
-  { dpi: 150, quality: 0.75 }, { dpi: 120, quality: 0.65 }, { dpi: 100, quality: 0.55 },
-  { dpi: 85, quality: 0.45 }, { dpi: 72, quality: 0.38 }, { dpi: 60, quality: 0.3 }, { dpi: 50, quality: 0.25 },
+  { dpi: 150, quality: 0.75 }, { dpi: 130, quality: 0.68 }, { dpi: 115, quality: 0.6 }, { dpi: 100, quality: 0.55 },
 ];
 const TEXT_GONE = "Text in this file can no longer be selected or searched: every page is now a picture.";
 
@@ -171,7 +172,7 @@ async function strong(input: FileFormat, options: unknown, ctx: { onProgress?: (
     }
     return [{
       name: pdfName(input.name), data: smallest!, mime: "application/pdf",
-      note: `Could not get under ${targetKB} KB without making the pages unreadable. This is the smallest version (${Math.round(smallest!.length / 1024)} KB). Try removing pages you do not need, then compress again. ${TEXT_GONE}`,
+      note: `Could not get under ${targetKB} KB and keep the pages readable, so it stopped at the smallest readable version (${Math.round(smallest!.length / 1024)} KB). To go lower, try removing pages you do not need, then compress again. ${TEXT_GONE}`,
     }];
   } finally {
     await r.close();

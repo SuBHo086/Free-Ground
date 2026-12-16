@@ -25,6 +25,12 @@ describe("PDF slider", () => {
     const a = squeezePlan(15), b = squeezePlan(60);
     if (a.mode === "smart" && b.mode === "smart") expect(b.maxSide).toBeLessThan(a.maxSide);
   });
+  it("never goes below a readable size, even at the far right", () => {
+    const p = squeezePlan(100);
+    if (p.mode !== "strong") throw new Error("expected strong");
+    expect(p.dpi).toBeGreaterThanOrEqual(110);
+    expect(p.quality).toBeGreaterThanOrEqual(0.55);
+  });
   it("on a file with nothing to shrink, returns it unchanged with a note instead of an error", async () => {
     const d = await PDFDocument.create({ updateMetadata: false });
     d.addPage([100, 100]);
