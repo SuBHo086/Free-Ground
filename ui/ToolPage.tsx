@@ -17,6 +17,8 @@ import { useDeleter } from "./useDeleter";
 import { canBrowse, sourceOf } from "./allfiles";
 import { BackLink } from "./BackLink";
 import { addRecent } from "./recent";
+import { createPortal } from "react-dom";
+import { dockLabel, setBarForced, useBarForced } from "./dockStore";
 
 /** The first sentence of a description: the one line shown under the tool's name. */
 const firstSentence = (d: string) => d.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? d;
@@ -176,6 +178,16 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
 
   useEffect(() => { if (results) addRecent(tool.id, files.map((f) => f.name)); }, [results]); // eslint-disable-line react-hooks/exhaustive-deps -- names only, once per finished job
 
+  // Android: the bottom bar folds into one action button for this page (see BottomBar.tsx and .dock in styles.css).
+  const barForced = useBarForced();
+  const alreadySmall = !!results && results.every((r) => r.unchanged);
+  const dock = canBrowse && !barForced && !alreadySmall;
+  useEffect(() => { setBarForced(false); }, []);
+  useEffect(() => {
+    document.body.classList.toggle("has-dock", dock);
+    return () => document.body.classList.remove("has-dock");
+  }, [dock]);
+
   const outSize = results?.reduce((s, r) => s + r.data.length, 0) ?? 0;
   const previewBox = tool.livePreview && canPreview && preview && (
     <div className="preview" aria-live="polite">
@@ -288,7 +300,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
               )}
             </div>
           )}
-          {running ? (
+          {!canBrowse && (running ? (
             <div className="row">
               <progress value={progress} max={1} aria-label="Progress" />
               <button className="btn" onClick={() => handle.current?.cancel()}>Cancel</button>
@@ -297,7 +309,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
             <button className="btn primary big" disabled={files.length < tool.minFiles} onClick={run}>
               {tool.name}
             </button>
-          )}
+          ))}
           {files.length > 0 && files.length < tool.minFiles && (
             <p className="muted">Add at least {tool.minFiles} files.</p>
           )}
@@ -333,9 +345,11 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
           ))}
           <p className="muted">Size: {formatSize(inSize)} → {formatSize(outSize)}</p>
           {noteCounts(results).map(([note, n], i) => <p key={i} className="notice" role="note">{n > 1 ? `${n} files: ${note}` : note}</p>)}
-          <div className="row">
-            <button className="btn primary big" onClick={save}>Save{results.length > 1 ? ` ${results.length} files` : ""}</button>
-          </div>
+          {!canBrowse && (
+            <div className="row">
+              <button className="btn primary big" onClick={save}>Save{results.length > 1 ? ` ${results.length} files` : ""}</button>
+            </div>
+          )}
           <p aria-live="polite" className="saved">{saveMsg}</p>
           {originals.length > 0 && effective.mode !== "replace" && (
             <label className="opt del-orig">
@@ -365,15 +379,47 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
             )}
           </fieldset>
 
-          <div className="row">
-            <button className="btn" onClick={() => { setResults(null); setSaveMsg(""); }}>Back</button>
-            <button className="btn" onClick={() => { setResults(null); setFiles([]); setSaveMsg(""); }}>Start over</button>
-          </div>
+          {!canBrowse && (
+            <div className="row">
+              <button className="btn" onClick={() => { setResults(null); setSaveMsg(""); }}>Back</button>
+              <button className="btn" onClick={() => { setResults(null); setFiles([]); setSaveMsg(""); }}>Start over</button>
+            </div>
+          )}
           </div>
         </section>
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
+      {dock && createPortal(
+        <div className="dock">
+          {running ? (
+            <progress className="dock-prog" value={progress} max={1} aria-label="Progress" />
+          ) : results ? (
+            <div className="dock-mini">
+              <button className="linklike" onClick={() => { setResults(null); setSaveMsg(""); }}>Back to options</button>
+              <button className="linklike" onClick={() => { setResults(null); setFiles([]); setSaveMsg(""); }}>Start over</button>
+            </div>
+          ) : files.length > 0 ? (
+            <div className="dock-mini">
+              <span>{files.length} {files.length === 1 ? "file" : "files"} · {formatSize(inSize)}</span>
+              {tool.livePreview && canPreview && preview?.state === "done" && preview.outs && !preview.outs.every((r) => r.unchanged) && (
+                <strong className="dock-est">→ about {formatSize(preview.outs.reduce((n, r) => n + r.data.length, 0))}</strong>
+              )}
+            </div>
+          ) : null}
+          <div className="dock-row">
+            <button className="btn dock-up" aria-label="Show the menu" onClick={() => setBarForced(true)}><Icon name="up" size={20} /></button>
+            {running ? (
+              <button className="btn dock-go" onClick={() => handle.current?.cancel()}>Cancel</button>
+            ) : results ? (
+              <button className="btn primary dock-go" onClick={save}>Save{results.length > 1 ? ` ${results.length} files` : ""}</button>
+            ) : (
+              <button className="btn primary dock-go" disabled={files.length < tool.minFiles} onClick={run}>{dockLabel(tool.name, tool.multiple, files.length)}</button>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
     </main>
   );
 }

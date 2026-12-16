@@ -44,7 +44,8 @@ export function Home({ notFound }: { notFound: boolean }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [focusSearch]);
-  useEffect(() => { if (focusTick) focusSearch(); }, [focusTick, focusSearch]);
+  const tick0 = useRef(focusTick); // only a press made while Home is open moves the cursor
+  useEffect(() => { if (focusTick !== tick0.current) { tick0.current = focusTick; focusSearch(); } }, [focusTick, focusSearch]);
 
   const onFiles = useCallback((f: File[]) => setDropped(f), []);
   const matches = toolsFor(dropped, tools);

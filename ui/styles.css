@@ -710,3 +710,22 @@ label.btn { position: relative; } /* a hidden file input inside must stay inside
 .home-search:focus-within { border-color: var(--accent); }
 .home-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--fg); outline: none; padding: 10px 0; }
 @media (max-width: 760px) { .home-search .kbd { display: none; } }
+
+/* ---- Android bottom bar (Browse, Open, Search) and the action dock on tool pages ---- */
+.bbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: flex-end; background: var(--surface); border-top: 1px solid var(--line); padding: 6px 6px calc(8px + env(safe-area-inset-bottom)); }
+.bb { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; min-height: 52px; padding: 4px 0; font: inherit; font-size: .74rem; color: var(--muted); text-decoration: none; background: none; border: 0; cursor: pointer; }
+.bb.on { color: var(--accent); font-weight: 700; }
+.bb.on .ic { background: var(--accent-soft); border-radius: 14px; padding: 4px 16px; width: 20px; height: 20px; box-sizing: content-box; }
+.bb-fab { width: 52px; height: 52px; margin-top: -26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-fg); border: 4px solid var(--bg); box-shadow: 0 3px 10px rgba(0,0,0,.28); }
+.bbar-down { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 44px; height: 24px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; padding: 0; z-index: 1; }
+body.has-bar .page { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+body.has-bar .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); }
+.dock-mini { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: .85rem; margin: 0 2px 8px; }
+.dock-est { color: var(--ok); }
+.dock-prog { display: block; width: 100%; margin: 0 0 10px; }
+.dock-row { display: flex; gap: 8px; }
+.dock-up { flex: none; width: 48px; min-height: 48px; padding: 0; display: grid; place-items: center; }
+.dock-go { flex: 1; min-height: 48px; font-size: 1rem; justify-content: center; }
+body.has-dock .page { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+body.has-dock .toast { bottom: calc(130px + env(safe-area-inset-bottom)); }

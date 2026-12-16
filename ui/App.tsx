@@ -12,6 +12,8 @@ import { Footer } from "./Footer";
 import { FormatPage } from "./FormatPage";
 import { formatById } from "./shelf";
 import { requestSearchFocus } from "./searchStore";
+import { BottomBar } from "./BottomBar";
+import { setBarForced } from "./dockStore";
 import { applyHomeLayout } from "./homeLayout";
 
 applyHomeLayout(); // the home tile style chosen in Settings (Android only), set before the first screen is drawn
@@ -33,6 +35,7 @@ const useHash = () => {
   useEffect(() => {
     history.scrollRestoration = "manual"; // we put each page back where you left it ourselves (see nav.ts)
     const on = () => {
+      setBarForced(false); // a new page starts with the usual bar or action button
       const back = onNavigate(location.hash, window.scrollY); // a step back returns to the old scroll place
       setHash(location.hash);
       if (back === null) window.scrollTo(0, 0); else restoreScroll(back);
@@ -93,7 +96,7 @@ export function App() {
   const hash = useHash();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (location.hash !== "" && location.hash !== "#/" && e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); location.hash = "#/"; requestSearchFocus(); }
+      if (location.hash !== "" && location.hash !== "#/" && e.key === "k" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); location.hash = "#/"; setTimeout(requestSearchFocus, 80); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -158,6 +161,7 @@ export function App() {
         <Footer />
       <ToastHost />
       </div>
+      <BottomBar hash={hash} />
     </>
   );
 }
