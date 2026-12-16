@@ -216,8 +216,6 @@ a.theme-btn { text-decoration: none; }
 @media (max-width: 900px) { .pv-bar .pv-count { display: inline; margin-left: auto; } }
 @media (max-width: 420px) { .pv-bar { gap: 4px; padding: 6px 8px; } .pv-bar .pv-count { margin-left: auto; font-size: 0.8rem; } .pv-editbtn { margin-left: 0; padding: 0 10px; } }
 
-.foot { margin-top: 48px; color: var(--muted); font-size: 0.85rem; text-align: center; }
-.foot p { margin: 4px 0; }
 
 @media (max-width: 600px) {
   .page { padding-top: 20px; }
@@ -594,3 +592,67 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 8px; border: 1px sol
 .hl-standard { grid-template-columns: 1fr 1fr; } .hl-standard i { height: 16px; }
 .hl-compact { grid-template-columns: repeat(3, 1fr); } .hl-compact i { height: 14px; }
 [data-home="compact"] .home-phone .card { flex-direction: row; text-align: left; padding: 10px 14px; gap: 12px; } [data-home="compact"] .home-phone .card-title { justify-content: flex-start; font-size: .95rem; }
+
+/* ---- File Shelf design: colours for the format cards (day and night), header search, developer footer ---- */
+:root { --p1: #f6dcc9; --p2: #dde2fa; --p3: #e6dff0; --p4: #dcebd7; --p5: #f2e8c9; --p6: #f4dde3;
+        --s1: #c2602f; --s2: #4a55c4; --s3: #7a55a8; --s4: #3f7d3a; --s5: #9a7a14; --s6: #b04a6a; }
+:root[data-theme="dark"] { --p1: #3b2a20; --p2: #262a44; --p3: #322a3f; --p4: #25352a; --p5: #38321d; --p6: #3d2730;
+        --s1: #e08a5e; --s2: #8e99ee; --s3: #b79ae0; --s4: #7fc27a; --s5: #d8b84a; --s6: #e888a6; }
+.top-search { flex: 0 1 320px; margin: 0 auto; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; height: 38px; background: var(--bg); color: var(--muted); }
+.top-search:focus-within { border-color: var(--accent-line); }
+.top-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--fg); outline: none; }
+.top-search-btn { display: none; }
+.top-open { min-height: 38px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+@media (max-width: 760px) { .top-search { display: none; } .top-search-btn { display: grid; } .top-open span { display: none; } .top-open { padding: 0 10px; } .top-where { display: none; } }
+.foot { margin: 36px 0 0; padding: 14px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); display: flex; gap: 14px; align-items: center; text-align: left; flex-wrap: wrap; color: var(--fg); }
+.foot-logo { border-radius: 10px; flex: none; }
+.foot-main { flex: 1 1 240px; min-width: 0; }
+.foot-main p, .foot-by p { margin: 2px 0; font-size: .9rem; }
+.foot-by { text-align: right; }
+@media (max-width: 600px) { .foot-by { text-align: left; flex-basis: 100%; } }
+/* ---- The shelf: format cards, recent list, format pages ---- */
+.shelf-hero { background: var(--p1); border-radius: 16px; padding: 20px 22px 18px; margin: 0 0 8px; }
+.shelf-hero .display { margin: 0 0 4px; text-align: left; }
+.shelf-hero .sub { margin: 0 0 14px; text-align: left; }
+.shelf-hero .drop { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.home-search { display: none; margin: 16px 0 0; }
+@media (max-width: 760px) { .home-search { display: block; } .shelf-hero { padding: 16px 14px; } }
+.shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 600px) { .shelf { grid-template-columns: 1fr 1fr; gap: 10px; } }
+.fold { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); color: var(--fg); text-decoration: none; }
+.fold:hover { border-color: var(--accent-line); box-shadow: 0 2px 10px rgb(0 0 0 / .05); }
+.fold-art { display: grid; place-items: center; height: 92px; }
+.fold-t { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.fold-t small { color: var(--muted); font-size: .8rem; }
+.fold-n { opacity: .85; }
+@media (max-width: 600px) { .fold-art { height: 76px; } .fold-art svg { width: 96px; height: auto; } }
+.rlist { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.rrow { display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-decoration: none; color: var(--fg); }
+.rrow + .rrow { border-top: 1px solid var(--line); }
+.rrow-m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rrow-m b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rrow-b { min-height: 34px; padding: 0 12px; font-size: .85rem; }
+.fp-hero { display: flex; align-items: center; gap: 18px; border-radius: 16px; padding: 14px 20px; margin: 8px 0 18px; flex-wrap: wrap; }
+.fp-title { flex: 1; min-width: 200px; }
+.fp-title .display { margin: 0; text-align: left; font-size: clamp(1.7rem, 4vw, 2.2rem); }
+.fp-title .sub { margin: 2px 0 0; text-align: left; }
+.fp-choose { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; }
+.fp-grid { margin-bottom: 22px; }
+/* Home tile style (Android): the shelf follows the same choice as the tool tiles */
+[data-home="long"] .shelf { grid-template-columns: 1fr; gap: 10px; }
+[data-home="long"] .fold { flex-direction: row; align-items: center; }
+[data-home="long"] .fold-art { height: auto; padding: 8px 6px; width: 110px; flex: none; align-self: stretch; }
+[data-home="long"] .fold-art svg { width: 84px; height: auto; }
+[data-home="compact"] .shelf { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+[data-home="compact"] .fold-art { height: 54px; }
+[data-home="compact"] .fold-art svg { width: 64px; height: auto; }
+[data-home="compact"] .fold-t { padding: 6px 4px 8px; text-align: center; }
+[data-home="compact"] .fold-t small { display: none; }
+[data-home="compact"] .fold-t b { font-size: .8rem; }
+.top-search { position: relative; }
+.top-search input { padding-right: 52px; }
+.shelf-hero { display: grid; grid-template-columns: 1fr minmax(300px, 380px); gap: 20px; align-items: center; }
+.shelf-hero .hero-drop { margin: 0; max-width: none; padding: 18px 14px; }
+.shelf-hero .stack { transform: scale(.8); margin: -6px auto -4px; }
+.shelf-hero .display { font-size: clamp(1.8rem, 3.6vw, 2.6rem); margin: 0 0 6px; }
+@media (max-width: 760px) { .shelf-hero { grid-template-columns: 1fr; gap: 12px; } }

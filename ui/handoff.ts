@@ -23,3 +23,10 @@ export function usePreset(): Preset {
   useEffect(() => { preset = {}; }, []);
   return value;
 }
+
+/** Take the handed-over files now (and forget them): for a screen that is already open when files arrive. */
+export function takePending(): File[] {
+  const f = pending;
+  pending = [];
+  return f;
+}

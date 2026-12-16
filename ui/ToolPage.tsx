@@ -16,6 +16,7 @@ import { ResultPreview } from "./ResultPreview";
 import { useDeleter } from "./useDeleter";
 import { canBrowse, sourceOf } from "./allfiles";
 import { BackLink } from "./BackLink";
+import { addRecent } from "./recent";
 
 /** The first sentence of a description: the one line shown under the tool's name. */
 const firstSentence = (d: string) => d.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? d;
@@ -172,6 +173,8 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
+
+  useEffect(() => { if (results) addRecent(tool.id, files.map((f) => f.name)); }, [results]); // eslint-disable-line react-hooks/exhaustive-deps -- names only, once per finished job
 
   const outSize = results?.reduce((s, r) => s + r.data.length, 0) ?? 0;
   const previewBox = tool.livePreview && canPreview && preview && (

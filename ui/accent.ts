@@ -11,8 +11,8 @@ export interface Accent {
 }
 
 export const ACCENTS: Accent[] = [
-  { id: "purple", name: "Purple", hex: "#65419c" }, // the app icon's own colour: the default
-  { id: "terracotta", name: "Terracotta", hex: "#b8401f" }, // concept 02, the first default
+  { id: "terracotta", name: "Terracotta", hex: "#b8401f" }, // the default since the File Shelf design (concept 07)
+  { id: "purple", name: "Purple", hex: "#65419c" }, // the app icon's own colour; the default before the File Shelf design
   { id: "indigo", name: "Indigo", hex: "#3d53db" }, // concept 01
   { id: "teal", name: "Teal", hex: "#006e60" }, // concept 03
   { id: "blue", name: "Blue", hex: "#235cb7" }, // concept 04
@@ -24,6 +24,7 @@ export const ACCENTS: Accent[] = [
 ];
 
 const KEY = "freeground.accent";
+export const DEFAULT_ACCENT = "terracotta";
 
 export function storedAccent(): string {
   try {
@@ -32,12 +33,11 @@ export function storedAccent(): string {
   } catch {
     /* storage blocked: default colour */
   }
-  return "purple";
+  return DEFAULT_ACCENT;
 }
 
 export function applyAccent(id: string) {
-  if (id === "purple") delete document.documentElement.dataset.accent;
-  else document.documentElement.dataset.accent = id;
+  document.documentElement.dataset.accent = id; // every colour, purple included, is an explicit choice
   syncBrowserBar();
 }
 

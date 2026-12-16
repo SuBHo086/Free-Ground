@@ -1,9 +1,10 @@
 import { BackLink } from "./BackLink";
+import { clearRecent, recentEnabled, setRecentEnabled } from "./recent";
 import { canBrowse } from "./allfiles";
 import { applyHomeLayout, HOME_LAYOUTS, loadHomeLayout, saveHomeLayout, type HomeLayout } from "./homeLayout";
 import { useEffect, useState } from "react";
 import { defaultNaming, type NamingPrefs } from "../core/naming";
-import { ACCENTS, applyAccent, setAccent, storedAccent } from "./accent";
+import { ACCENTS, applyAccent, DEFAULT_ACCENT, setAccent, storedAccent } from "./accent";
 import { loadNaming, saveNaming } from "./prefs";
 import { canReplaceInPlace } from "./save";
 import { followDevice, initialTheme, storedTheme, switchTheme, type Theme } from "./theme";
@@ -19,6 +20,8 @@ export function Settings() {
   const [naming, setNaming] = useState<NamingPrefs>(loadNaming);
   const [cleared, setCleared] = useState(false);
   const [home, setHome] = useState<HomeLayout>(loadHomeLayout);
+  const [recentOn, setRecentOn] = useState(recentEnabled);
+  const [recentCleared, setRecentCleared] = useState(false);
   const replaceOk = canReplaceInPlace();
 
   // The header's day/night button can change the theme while this page is open.
@@ -58,9 +61,10 @@ export function Settings() {
     } catch {
       /* storage blocked: nothing was stored */
     }
-    applyAccent("purple");
-    setAccentState("purple");
+    applyAccent(DEFAULT_ACCENT);
+    setAccentState(DEFAULT_ACCENT);
     setHome("standard");
+    setRecentOn(true);
     applyHomeLayout("standard");
     setNaming(defaultNaming);
     setThemeChoice("device");
@@ -105,6 +109,17 @@ export function Settings() {
             {label}
           </label>
         ))}
+      </fieldset>
+
+      <fieldset>
+        <legend>Recent jobs</legend>
+        <label className="opt">
+          <input type="checkbox" checked={recentOn} onChange={(e) => { setRecentOn(e.target.checked); setRecentEnabled(e.target.checked); setRecentCleared(false); }} />
+          Show recent jobs on the home shelf
+        </label>
+        <p className="hint">Only the file name and the tool used are remembered, on this device. Never the file itself.</p>
+        <button className="btn" onClick={() => { clearRecent(); setRecentCleared(true); }}>Clear recent jobs</button>
+        <p aria-live="polite" className="saved">{recentCleared ? "Cleared." : ""}</p>
       </fieldset>
 
       <fieldset>
