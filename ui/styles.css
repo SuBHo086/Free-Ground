@@ -730,3 +730,12 @@ body.has-bar .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 body.has-dock .page { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 body.has-dock .toast { bottom: calc(130px + env(safe-area-inset-bottom)); }
 .chips.presets { margin: 4px 0 8px; }
+
+/* Loud result messages: green when a job worked, red when it failed */
+.toast-ok, .toast-error { font-size: 1.02rem; font-weight: 600; padding: 14px 12px 14px 14px; width: min(94vw, 560px); max-width: none; }
+.toast-ok { background: #1f6b43; }
+.toast-error { background: #a3261e; }
+.toast-ic { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #1f6b43; font-weight: 800; }
+.toast-error .toast-ic { color: #a3261e; }
+@media (prefers-reduced-motion: no-preference) { .toast-ok, .toast-error { animation: toast-pop .28s ease-out; } }
+@keyframes toast-pop { from { opacity: 0; transform: translate(-50%, 14px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
