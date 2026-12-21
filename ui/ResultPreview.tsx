@@ -68,7 +68,7 @@ function PdfPage({ doc, page, width }: { doc: PDFDocumentProxy; page: number; wi
 }
 
 /** One thing to look at. `page` is shared when two tiles are compared, so they turn together. */
-function Tile({ item, big, page, onPages }: { item: Item; big: boolean; page: number; onPages?: (n: number) => void }) {
+function Tile({ item, big, page, maxW, onPages }: { item: Item; big: boolean; page: number; maxW: number; onPages?: (n: number) => void }) {
   const [near, setNear] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -88,7 +88,7 @@ function Tile({ item, big, page, onPages }: { item: Item; big: boolean; page: nu
     void item.load().then((d) => { if (!dead) setUrl((u = URL.createObjectURL(new Blob([d.slice()], { type: item.mime })))); });
     return () => { dead = true; if (u) URL.revokeObjectURL(u); setUrl(""); };
   }, [item, near]);
-  const w = big ? 520 : 130;
+  const w = big ? Math.max(130, Math.min(520, maxW - 8)) : 130; // enlarged, but never wider than the screen
   return (
     <div ref={box} className="rp-view" style={{ maxWidth: "100%" }}>
       {isPdf(item) && pdf.doc && <PdfPage doc={pdf.doc} page={page} width={w} />}
@@ -101,6 +101,17 @@ function Tile({ item, big, page, onPages }: { item: Item; big: boolean; page: nu
 
 export function ResultPreview({ outs, ins }: { outs: FileOutput[]; ins: File[] }) {
   const [big, setBig] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState(520); // the room this preview has, so an enlarged picture fits a phone screen
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const on = () => setAvail(el.clientWidth);
+    on();
+    const ro = new ResizeObserver(on);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(0);
   const after = outs.map(fromOutput);
@@ -118,17 +129,17 @@ export function ResultPreview({ outs, ins }: { outs: FileOutput[]; ins: File[] }
   );
 
   return (
-    <div className="rp" aria-label="Preview of the result">
+    <div className="rp" ref={root} aria-label="Preview of the result">
       {compare ? (
         <div className="rp-compare">
-          <figure><button className="rp-tap" onClick={() => setBig(!big)} aria-label="Show larger or smaller"><Tile item={before[0]!} big={big} page={page} /></button><figcaption className="muted">Before · {formatSize(before[0]!.size)}</figcaption></figure>
-          <figure><button className="rp-tap rp-after" onClick={() => setBig(!big)} aria-label="Show larger or smaller"><Tile item={after[0]!} big={big} page={page} onPages={setPages} /></button><figcaption className="rp-ok">After · {formatSize(after[0]!.size)}</figcaption></figure>
+          <figure><button className="rp-tap" onClick={() => setBig(!big)} aria-label="Show larger or smaller"><Tile item={before[0]!} big={big} page={page} maxW={avail} /></button><figcaption className="muted">Before · {formatSize(before[0]!.size)}</figcaption></figure>
+          <figure><button className="rp-tap rp-after" onClick={() => setBig(!big)} aria-label="Show larger or smaller"><Tile item={after[0]!} big={big} page={page} maxW={avail} onPages={setPages} /></button><figcaption className="rp-ok">After · {formatSize(after[0]!.size)}</figcaption></figure>
         </div>
       ) : (
         <div className="rp-grid">
           {shown.map((o, i) => (
             <figure key={`${o.name}-${i}`}>
-              <button className="rp-tap" onClick={() => setBig(!big)} aria-label={`Show ${o.name} larger or smaller`}><Tile item={o} big={big && shown.length === 1} page={page} onPages={single ? setPages : undefined} /></button>
+              <button className="rp-tap" onClick={() => setBig(!big)} aria-label={`Show ${o.name} larger or smaller`}><Tile item={o} big={big && shown.length === 1} page={page} maxW={avail} onPages={single ? setPages : undefined} /></button>
               <figcaption className="muted">{o.name} · {formatSize(o.size)}</figcaption>
             </figure>
           ))}

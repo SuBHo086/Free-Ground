@@ -24,7 +24,7 @@ const registered: ToolMeta[] = [
     id: "compress-pdf",
     livePreview: true,
     name: "Compress PDF",
-    description: "Make PDFs smaller, one or many at once. Drag the slider and see the real size before you save. Far right gives the smallest file.",
+    description: "Make PDFs smaller, one or many at once. Pick Best, Smart or Strong, or drag the slider and see the real size before you save.",
     status: "beta",
     keywords: ["compress", "compression", "reduce", "shrink", "smaller", "size", "optimize", "optimise", "pdf", "kb", "mb", "bulk", "batch"],
     ...pdf1,
@@ -33,12 +33,8 @@ const registered: ToolMeta[] = [
       {
         id: "squeeze", label: "How much smaller", type: "slider", default: "35",
         slider: { min: 0, max: 100, step: 1, minLabel: "Best quality", maxLabel: "Smallest" },
-        ignoredWhenFilled: "target",
-        hint: "Left: no quality loss. Middle: pictures inside get smaller, text stays. Far right: pages become pictures, so text can no longer be selected or searched.",
-      },
-      {
-        id: "target", label: "Exact size in KB (optional)", type: "text", default: "", placeholder: "200", advanced: true,
-        hint: "For upload forms with a size limit. Pages become pictures to reach it. If it cannot get that small, you get the smallest version and a note.",
+        presets: [{ label: "Best", value: "0" }, { label: "Smart", value: "35" }, { label: "Strong", value: "100" }],
+        hint: "Best: no quality loss. Smart: pictures inside get smaller, text stays. Strong: pages become pictures, so text can no longer be selected or searched.",
       },
       {
         id: "hidden", label: "Hidden editing data", type: "select", default: "remove", advanced: true,
@@ -155,7 +151,7 @@ const registered: ToolMeta[] = [
     id: "compress-image",
     livePreview: true,
     name: "Compress images",
-    description: "Make pictures smaller to send or upload. Optionally aim for a size limit, like under 200 KB.",
+    description: "Make pictures smaller to send or upload. Pick Best, Smart or Strong, or drag the slider and see the real size.",
     status: "beta",
     keywords: ["compress", "reduce", "shrink", "smaller", "size", "kb", "mb", "image", "photo", "jpg", "webp", "optimize", "upload"],
     platforms: ALL,
@@ -166,12 +162,8 @@ const registered: ToolMeta[] = [
       {
         id: "squeeze", label: "How much smaller", type: "slider", default: "35",
         slider: { min: 0, max: 100, step: 1, minLabel: "Best quality", maxLabel: "Smallest" },
-        ignoredWhenFilled: "target",
-        hint: "Drag right for a smaller file. The size shown is the real result.",
-      },
-      {
-        id: "target", label: "Exact size in KB (optional)", type: "text", default: "", placeholder: "200", advanced: true,
-        hint: "For upload forms with a size limit. If it cannot get that small, you get the smallest version and a note.",
+        presets: [{ label: "Best", value: "10" }, { label: "Smart", value: "35" }, { label: "Strong", value: "85" }],
+        hint: "Best: barely visible change. Smart: much smaller, still sharp. Strong: lower quality and fewer pixels. The size shown is the real result.",
       },
       {
         id: "longest", label: "Longest side", type: "select", default: "", advanced: true,

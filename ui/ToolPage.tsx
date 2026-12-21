@@ -226,9 +226,13 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
           </span>
           {o.type === "slider" && o.slider ? (
             <span className="slider">
-              <Slider o={o} value={opts[o.id] ?? ""} labelledBy={lid} disabled={running || (!!o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim())} onCommit={set} />
+              {o.presets && (
+                <span className="chips presets" role="group" aria-label={o.label}>
+                  {o.presets.map((p) => <button key={p.value} type="button" className="chip" aria-pressed={opts[o.id] === p.value} disabled={running} onClick={() => set(p.value)}>{p.label}</button>)}
+                </span>
+              )}
+              <Slider o={o} value={opts[o.id] ?? ""} labelledBy={lid} disabled={running} onCommit={set} />
               <span className="slider-ends"><span>{o.slider.minLabel}</span><span>{o.slider.maxLabel}</span></span>
-              {o.ignoredWhenFilled && !!opts[o.ignoredWhenFilled]?.trim() && <span className="muted">Not used while an exact size is set.</span>}
             </span>
           ) : o.type === "select" ? (
             <select className="text" value={opts[o.id]} aria-labelledby={lid} disabled={running} onChange={(e) => set(e.target.value)}>
@@ -246,7 +250,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
 
   // "Already as small as it gets": every file came back exactly as it was.
   const squeezeOpt = tool.options?.find((o) => o.id === "squeeze" && o.slider);
-  const canGoSmaller = !!squeezeOpt && Number(opts.squeeze) < squeezeOpt.slider!.max && !opts.target?.trim();
+  const canGoSmaller = !!squeezeOpt && Number(opts.squeeze) < squeezeOpt.slider!.max;
   const makeSmallest = () => { setOpts({ ...opts, squeeze: String(squeezeOpt!.slider!.max) }); setRerun(true); };
 
   const modes: [NamingMode, string, boolean][] = [

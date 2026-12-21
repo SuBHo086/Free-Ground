@@ -729,3 +729,4 @@ body.has-bar .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 .dock-go { flex: 1; min-height: 48px; font-size: 1rem; justify-content: center; }
 body.has-dock .page { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 body.has-dock .toast { bottom: calc(130px + env(safe-area-inset-bottom)); }
+.chips.presets { margin: 4px 0 8px; }

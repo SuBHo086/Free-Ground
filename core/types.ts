@@ -35,8 +35,8 @@ export interface OptionField {
   choices?: { value: string; label: string }[];
   /** Slider only: range, step and what the two ends mean. The value reaches the tool as a string like "35". */
   slider?: { min: number; max: number; step: number; minLabel: string; maxLabel: string };
-  /** Slider only: ignore (and grey out) the slider while the field with this id has text in it. */
-  ignoredWhenFilled?: string;
+  /** Slider only: one-tap choices (Best, Smart, Strong...) that set the slider to a value. */
+  presets?: { label: string; value: string }[];
   /** Rarely needed: shown under "More options", closed by default. */
   advanced?: boolean;
   /** Show this field only while another field has one of these values (e.g. quality only for level "smart"). */
