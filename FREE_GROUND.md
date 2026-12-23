@@ -383,6 +383,7 @@ Owner should be able to answer these. Rationale already decided is filled in; th
 | 2026-12-23 | Back, second version (ui/nav.ts): pages are numbered in history.state, so a link to the last page is not taken for a step back; each of the latest 4 pages keeps its open files in memory; every editor (PDF, Word, Excel, text) registers useLeaveGuard, and Back, links and the quick menu ask before losing changes. Options chosen on a tool page are not kept |
 | 2026-12-23 | Android: one Share sheet for all results; the copies it needs live in cache/share and are cleared at app start and before the next save. Trash list is written before files move, stored names carry the real name, and files missing from the list are found again. Release builds read android/keystore.properties (never committed) |
 | 2026-12-23 | Licence: AGPL-3.0-or-later (LICENSE), required by MuPDF; shown in the app at #/licences with licences/THIRD-PARTY.txt (scripts/licences.mjs). Version 0.2.0 in every place, checked by ui/version.test.ts. No update check: the app stays offline |
+| 2026-12-23 | About has an Instagram button (owner asked, same as Showbo). It opens in the user's own browser; the app itself still makes no connection. The Windows app lets out this one address only. |
 
 ---
 

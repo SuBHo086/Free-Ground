@@ -10,6 +10,17 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWi
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+/// The one web address the app may hand to the user's browser (the button on the About page, ui/About.tsx).
+const INSTAGRAM: &str = "https://www.instagram.com/subho.dev_86/";
+
+#[cfg(windows)]
+fn open_in_browser(url: &str) {
+    use windows::{core::{w, HSTRING}, Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL}};
+    unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL) };
+}
+#[cfg(not(windows))]
+fn open_in_browser(_url: &str) {}
+
 const DEFAULT_SHORTCUT: &str = "ctrl+alt+f";
 
 /// The quick-menu shortcut in use, and the tray menu line that shows it. The user can change it (set_shortcut);
@@ -206,7 +217,15 @@ pub fn run() {
             let handle = app.handle().clone();
             // The main window is made here (not from the config alone) so it can use the fresh storage folder.
             if let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == "main") {
-                WebviewWindowBuilder::from_config(&handle, cfg)?.data_directory(web_data(&handle)).build()?;
+                WebviewWindowBuilder::from_config(&handle, cfg)?
+                    .data_directory(web_data(&handle))
+                    .on_new_window(|url, _| {
+                        if url.as_str() == INSTAGRAM {
+                            open_in_browser(INSTAGRAM);
+                        }
+                        tauri::webview::NewWindowResponse::Deny
+                    })
+                    .build()?;
             }
             // If another program already uses Ctrl+Alt+F, the app still starts; only the quick menu is missing.
             let saved = std::fs::read_to_string(shortcut_file(&handle)).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());

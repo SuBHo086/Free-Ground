@@ -1,4 +1,4 @@
-// About Free Ground: why it exists and who built it. No links that leave the app: addresses are shown as text with a Copy button.
+// About Free Ground: why it exists and who built it. Only the Instagram button leaves the app: the user's own browser opens it.
 import { useState } from "react";
 import { BackLink } from "./BackLink";
 import { showToast } from "./toast";
@@ -51,6 +51,8 @@ function Developer() {
             </li>
           ))}
         </ul>
+        {/* The Windows app lets through this exact address only: keep it the same as INSTAGRAM in src-tauri/src/lib.rs. */}
+        <a className="btn dev-insta" href="https://www.instagram.com/subho.dev_86/" target="_blank" rel="noopener noreferrer">Instagram · @subho.dev_86</a>
       </section>
       <section className="dev-card" aria-label="Built with">
         <h3>Built with</h3>
