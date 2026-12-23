@@ -60,7 +60,13 @@ export async function clearShared(): Promise<void> {
 }
 
 /** Phone app: a web view cannot download files, so write them to the app's private cache and open ONE Share sheet for all of them (Save to Files, WhatsApp...). */
-async function saveOnPhone(files: { name: string; data: Uint8Array }[]): Promise<"downloaded" | "cancelled"> {
+function saveOnPhone(files: { name: string; data: Uint8Array }[]): Promise<"downloaded" | "cancelled"> {
+  // A second tap while the sheet is opening joins the first: starting again would clear the copies being shared.
+  return (sharing ??= shareCopies(files).finally(() => { sharing = null; }));
+}
+let sharing: Promise<"downloaded" | "cancelled"> | null = null;
+
+async function shareCopies(files: { name: string; data: Uint8Array }[]): Promise<"downloaded" | "cancelled"> {
   const [{ Filesystem, Directory }, { Share }] = await Promise.all([import("@capacitor/filesystem"), import("@capacitor/share")]);
   await clearShared();
   const uris: string[] = [];
