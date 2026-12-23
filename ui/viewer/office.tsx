@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { outputName } from "../../core/naming";
 import { loadNaming } from "../prefs";
-import { canReplaceInPlace, saveFile } from "../save";
+import { canReplaceInPlace, NOT_SAVED, saveFile } from "../save";
+import { useLeaveGuard } from "../nav";
 import { addParaAfter, build, deletePara, openDocx, paraText, saveDocx, setParaText, setSpacing, type Block, type Para, type Run } from "./docx";
 import { colName, MAX_ROWS, openXlsx, saveXlsx, setCellValue, type SheetView, type Workbook } from "./xlsx";
 import { entries, mimeOf, parseXml } from "./zipfile";
@@ -20,7 +21,7 @@ async function saveCopy(file: File, bytes: Uint8Array, mime: string): Promise<st
   const replace = prefs.mode === "replace" && canReplaceInPlace();
   const name = outputName(file.name, file.name, replace ? prefs : { ...prefs, mode: prefs.mode === "replace" ? "suffix" : prefs.mode });
   const how = await saveFile(name, bytes, mime, replace);
-  return how === "cancelled" ? "Not saved." : how === "picked" ? `Saved as ${name}.` : `Saved as a new file named ${name} (check your Downloads folder).`;
+  return how === "cancelled" ? NOT_SAVED : how === "picked" ? `Saved as ${name}.` : `Saved as a new file named ${name} (check your Downloads folder).`;
 }
 
 export default function OfficeView({ kind, file, data }: { kind: "docx" | "xlsx"; file: File; data: Uint8Array }) {
@@ -141,6 +142,7 @@ function DocxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
     return () => { for (const u of Object.values(m)) URL.revokeObjectURL(u); };
   }, [parts]);
   useEffect(() => { if (focusIdx >= 0) (document.querySelector(`.dx-t[data-idx="${focusIdx}"]`) as HTMLElement | null)?.focus(); }, [focusIdx, version]);
+  useLeaveGuard(() => dirty.current);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
     window.addEventListener("beforeunload", warn);
@@ -185,8 +187,9 @@ function DocxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   const save = async () => {
     try {
       flush();
-      setMsg(await saveCopy(file, saveDocx(data, doc.current), MIME.docx));
-      dirty.current = false;
+      const said = await saveCopy(file, saveDocx(data, doc.current), MIME.docx);
+      setMsg(said);
+      if (said !== NOT_SAVED) dirty.current = false;
     } catch (e) { setMsg(e instanceof Error ? e.message : "Could not save."); }
   };
   const spacing = (v: { before?: number; after?: number; line?: number }) => sel >= 0 && change(() => setSpacing(doc.current, sel, v));
@@ -284,6 +287,7 @@ function XlsxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   useEffect(() => { setSel(null); setTyping(null); }, [tab]);
   // after a cell is committed its input disappears; give the keyboard back to the grid
   useEffect(() => { if (typing === null && sel && document.activeElement === document.body) scroller.current?.focus({ preventScroll: true }); }, [typing, sel]);
+  useLeaveGuard(() => dirty.current);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
     window.addEventListener("beforeunload", warn);
@@ -320,8 +324,9 @@ function XlsxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   const save = async () => {
     try {
       if (typing !== null) commit(typing);
-      setMsg(await saveCopy(file, saveXlsx(data, docs.current, parts), MIME.xlsx));
-      dirty.current = false;
+      const said = await saveCopy(file, saveXlsx(data, docs.current, parts), MIME.xlsx);
+      setMsg(said);
+      if (said !== NOT_SAVED) dirty.current = false;
     } catch (e) { setMsg(e instanceof Error ? e.message : "Could not save."); }
   };
 

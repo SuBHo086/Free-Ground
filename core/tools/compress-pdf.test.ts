@@ -64,8 +64,8 @@ describe("compress-pdf (Light)", () => {
     const broken = new Uint8Array([37, 80, 68, 70]);
     const outs = await run([{ name: "good.pdf", data: await wastefulPdf() }, { name: "broken.pdf", data: broken }], { squeeze: "0" }, {});
     expect(outs).toHaveLength(1);
-    expect(outs[0]!.note).toMatch(/Left out 1 file .*broken\.pdf/);
-    await expect(run([{ name: "x.pdf", data: broken }, { name: "y.pdf", data: broken }], { squeeze: "0" }, {})).rejects.toThrow(/None of these 2 PDFs/);
+    expect(outs[0]!.note).toMatch(/Left out 1 file\. .*broken\.pdf/);
+    await expect(run([{ name: "x.pdf", data: broken }, { name: "y.pdf", data: broken }], { squeeze: "0" }, {})).rejects.toThrow(/None of these 2 files/);
   });
 });
 

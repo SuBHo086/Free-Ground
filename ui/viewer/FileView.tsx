@@ -17,7 +17,7 @@ import { jsonNode, Tree, xmlNode, type TreeNode } from "./tree";
 import { Icon } from "../icons";
 import { FileIcon } from "../FileIcon";
 import { canBrowse, sourceOf } from "../allfiles";
-import { canGoBack, goBack, replaceHash } from "../nav";
+import { canGoBack, goBack, keepFiles, okToLeave, replaceHash, useKeepFiles, useLeaveGuard } from "../nav";
 import { BackLink } from "../BackLink";
 import { useDeleter } from "../useDeleter";
 
@@ -178,6 +178,9 @@ function Body({ kind, file, data, text }: { kind: Kind; file: File; data: Uint8A
   }
 }
 
+/** The leave question as an element, so it is only set while the text editor is open. */
+function LeaveGuard({ isDirty }: { isDirty: () => boolean }) { useLeaveGuard(isDirty); return null; }
+
 export default function FileView() {
   const handed = useHandedFiles((all) => all[0] ?? null);
   const cameFrom = useRef(handed !== null); // opened from another screen: Back returns there
@@ -209,8 +212,12 @@ export default function FileView() {
   const related = file ? toolsFor([file], tools) : [];
 
   const source = canBrowse && file ? sourceOf(file) : undefined;
-  const deleter = useDeleter({ onGone: () => goBack("#/browse") });
-  const close = () => { if (cameFrom.current && canGoBack()) return goBack(); setFile(null); setData(null); setError(""); setEditing(false); };
+  const deleter = useDeleter({ onGone: () => { keepFiles([]); goBack("#/browse"); } });
+  useKeepFiles(file ? [file] : []);
+  const savedDraft = useRef(""); // the text as last saved
+  // Word and Excel files look after their own changes (office.tsx); this is for plain text.
+  const TextGuard = editing ? <LeaveGuard isDirty={() => draft !== savedDraft.current} /> : null;
+  const close = () => { if (cameFrom.current && canGoBack()) return goBack(); if (!okToLeave()) return; setFile(null); setData(null); setError(""); setEditing(false); };
 
   const save = async () => {
     if (!file) return;
@@ -220,6 +227,7 @@ export default function FileView() {
       const replace = prefs.mode === "replace" && canReplaceInPlace();
       const name = outputName(file.name, file.name, replace ? prefs : { ...prefs, mode: prefs.mode === "replace" ? "suffix" : prefs.mode });
       const how = await saveFile(name, new TextEncoder().encode(draft), MIME[kind] ?? "text/plain", replace);
+      if (how !== "cancelled") savedDraft.current = draft;
       setMsg(how === "cancelled" ? "Not saved." : how === "picked" ? `Saved as ${name}.` : `Saved as a new file named ${name} (check your Downloads folder).`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Could not save.");
@@ -244,6 +252,7 @@ export default function FileView() {
   return (
     <main className="fv">
       {deleter.ui}
+      {TextGuard}
       <button className="back linklike" onClick={close}>← {cameFrom.current && canGoBack() ? "Back" : "Open another file"}</button>
       <div className="fv-head">
         <FileIcon name={file.name} size={34} />
@@ -251,9 +260,9 @@ export default function FileView() {
         <span className="tag">{KIND_LABEL[kind]}</span>
         <span className="muted">{formatSize(file.size)}</span>
         {source && <button className="btn fv-del" onClick={() => deleter.request([{ path: source, name: file.name, size: file.size }])} disabled={deleter.busy}><Icon name="trash" size={16} /> Delete</button>}
-        {editable && !editing && <button className="btn" onClick={() => { setDraft(text); setEditing(true); setMsg(""); }}>Edit</button>}
+        {editable && !editing && <button className="btn" onClick={() => { setDraft(text); savedDraft.current = text; setEditing(true); setMsg(""); }}>Edit</button>}
         {editing && <button className="btn primary" onClick={save}>Save</button>}
-        {editing && <button className="btn" onClick={() => setEditing(false)}>Done editing</button>}
+        {editing && <button className="btn" onClick={() => { if (okToLeave()) setEditing(false); }}>Done editing</button>}
         {editing && kind === "json" && !jsonDraftError && <button className="btn" onClick={() => setDraft(JSON.stringify(JSON.parse(draft), null, 2))}>Tidy</button>}
       </div>
       {msg && <p aria-live="polite" className="saved">{msg}</p>}

@@ -1,3 +1,4 @@
+import { addNote, eachFile } from "../batch";
 import type { FileOutput, ToolRun } from "../types";
 import { optionText } from "../pdfutil";
 import { MAX_PIXELS, uniqueName } from "../image";
@@ -27,7 +28,7 @@ export const run: ToolRun = async (files, options, ctx) => {
 
   const out: FileOutput[] = [];
   const used = new Set<string>();
-  for (const [i, f] of files.entries()) {
+  const left = await eachFile(files, ctx, async (f) => {
     let bmp: ImageBitmap;
     try {
       bmp = await createImageBitmap(new Blob([f.data as Uint8Array<ArrayBuffer>])); // photo rotation (EXIF) is applied
@@ -50,8 +51,8 @@ export const run: ToolRun = async (files, options, ctx) => {
     } finally {
       bmp.close();
     }
-    ctx.onProgress?.((i + 1) / files.length);
-  }
+  });
+  addNote(out, left);
   return out;
 };
 

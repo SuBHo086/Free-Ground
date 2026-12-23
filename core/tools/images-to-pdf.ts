@@ -1,3 +1,4 @@
+import { eachFile } from "../batch";
 import type { ToolRun } from "../types";
 import { newPdf, optionText } from "../pdfutil";
 
@@ -11,7 +12,7 @@ const kind = (d: Uint8Array) =>
 export const run: ToolRun = async (files, options, ctx) => {
   const a4 = optionText(options, "size") === "a4";
   const doc = await newPdf();
-  for (const [i, f] of files.entries()) {
+  const left = await eachFile(files, ctx, async (f) => {
     const k = kind(f.data);
     if (!k) throw new Error(`"${f.name}" is not a JPG or PNG image. Other types are not supported yet.`);
     let img;
@@ -30,7 +31,6 @@ export const run: ToolRun = async (files, options, ctx) => {
       const w = img.width * s, h = img.height * s;
       doc.addPage([pw, ph]).drawImage(img, { x: (pw - w) / 2, y: (ph - h) / 2, width: w, height: h });
     }
-    ctx.onProgress?.((i + 1) / files.length);
-  }
-  return [{ name: "images.pdf", data: await doc.save(), mime: "application/pdf" }];
+  });
+  return [{ name: "images.pdf", data: await doc.save(), mime: "application/pdf", note: left }];
 };

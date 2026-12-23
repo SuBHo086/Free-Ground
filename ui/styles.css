@@ -739,3 +739,6 @@ body.has-dock .toast { bottom: calc(130px + env(safe-area-inset-bottom)); }
 .toast-error .toast-ic { color: #a3261e; }
 @media (prefers-reduced-motion: no-preference) { .toast-ok, .toast-error { animation: toast-pop .28s ease-out; } }
 @keyframes toast-pop { from { opacity: 0; transform: translate(-50%, 14px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+
+.lic { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .78rem; line-height: 1.45; }
+.about summary { cursor: pointer; min-height: 44px; display: list-item; padding: 10px 0; font-weight: 600; }

@@ -1,6 +1,6 @@
 import { degrees } from "@cantoo/pdf-lib";
 import type { ToolRun } from "../types";
-import { loadPdf, newPdf, optionText, pdfName } from "../pdfutil";
+import { loadPdf, lostNote, newPdf, optionText, pdfName } from "../pdfutil";
 
 const A4 = [595.28, 841.89] as const;
 const GAP = 12;
@@ -36,5 +36,5 @@ export const run: ToolRun = async (files, options, ctx) => {
     if (r === 270) x += vw * s;
     sheet.drawPage(e, { x, y, xScale: s, yScale: s, rotate: degrees(-r) });
   }
-  return [{ name: pdfName(files[0]!.name), data: await out.save(), mime: "application/pdf" }];
+  return [{ name: pdfName(files[0]!.name), data: await out.save(), mime: "application/pdf", note: lostNote([src]) }];
 };

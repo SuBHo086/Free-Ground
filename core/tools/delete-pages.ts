@@ -1,5 +1,5 @@
 import type { ToolRun } from "../types";
-import { dropUnusedXObjects, loadPdf, newPdf, optionText, parsePages, pdfName } from "../pdfutil";
+import { dropUnusedXObjects, loadPdf, lostNote, newPdf, optionText, parsePages, pdfName } from "../pdfutil";
 
 export const run: ToolRun = async (files, options) => {
   const src = await loadPdf(files[0]!);
@@ -10,5 +10,5 @@ export const run: ToolRun = async (files, options) => {
   dropUnusedXObjects(src, keep);
   const doc = await newPdf();
   for (const p of await doc.copyPages(src, keep)) doc.addPage(p);
-  return [{ name: pdfName(files[0]!.name), data: await doc.save(), mime: "application/pdf" }];
+  return [{ name: pdfName(files[0]!.name), data: await doc.save(), mime: "application/pdf", note: lostNote([src]) }];
 };

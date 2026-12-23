@@ -118,5 +118,5 @@ export default defineConfig({
   // ES-module workers share the app's chunks, so each tool's code exists once and loads only when that tool runs.
   worker: { format: "es", plugins: () => [pdfjsFontsPlugin(), mupdfPlugin()] }, // workers are built separately: they need the font loader too
   build: { modulePreload: { polyfill: false } }, // the polyfill uses fetch(), which the CSP forbids
-  test: { environment: "node", include: ["core/**/*.test.ts", "ui/**/*.test.{ts,tsx}", "tests/**/*.test.ts"] },
+  test: { environment: "node", testTimeout: 30_000, /* the first load of the PDF engine is slow when test files run side by side */ include: ["core/**/*.test.ts", "ui/**/*.test.{ts,tsx}", "tests/**/*.test.ts"] },
 });

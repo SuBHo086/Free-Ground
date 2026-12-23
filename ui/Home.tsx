@@ -11,6 +11,7 @@ import { Icon } from "./icons";
 import { FileIcon } from "./FileIcon";
 import { desktop } from "./desktop";
 import { QuickMenuGuide } from "./QuickMenuGuide";
+import { keptFiles, useKeepFiles } from "./nav";
 import { ago, loadRecent } from "./recent";
 import { setSearch, useSearch, useSearchFocusTick } from "./searchStore";
 import { FORMATS, READER, toolsForFormat } from "./shelf";
@@ -23,7 +24,8 @@ const ALL_ACCEPT = [...new Set([...tools.flatMap((t) => t.accept), ...VIEW_EXTS]
 
 export function Home({ notFound }: { notFound: boolean }) {
   const query = useSearch();
-  const [dropped, setDropped] = useState<File[]>(takePending); // files picked in the header on another page arrive here
+  const [dropped, setDropped] = useState<File[]>(() => { const f = takePending(); return f.length ? f : keptFiles(); }); // files picked in the header on another page arrive here
+  useKeepFiles(dropped);
   const search = useRef<HTMLInputElement>(null);
   const focusTick = useSearchFocusTick();
   const recent = useState(loadRecent)[0];

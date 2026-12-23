@@ -2,6 +2,7 @@
 import { giveFiles, givePreset } from "./handoff";
 import type { Choice } from "./quickmenu";
 import { extOf } from "./looks";
+import { okToLeave, replaceHash } from "./nav";
 
 interface TauriGlobal {
   core: { invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> };
@@ -17,6 +18,7 @@ export const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 export function listenForQuickMenu() {
   if (!desktop) return;
   void desktop.event.listen<{ choice: Choice; files: string[] }>("open-with", async ({ payload }) => {
+    if (!okToLeave()) return; // unsaved changes in the open document
     try {
       const files = await Promise.all(payload.files.map(async (path) =>
         // Bytes may arrive as an ArrayBuffer or a plain number list: Uint8Array accepts both.
@@ -28,7 +30,7 @@ export function listenForQuickMenu() {
       const target = tool === "read" ? (pdf ? "#/view" : "#/open") : `#/tool/${encodeURIComponent(tool)}`;
       // Leave the current screen first, so the same tool opened again starts fresh with the new file.
       location.hash = "#/quick";
-      setTimeout(() => { location.hash = target; }, 30);
+      setTimeout(() => replaceHash(target), 30); // in place of the blink page, so Back never lands on it
     } catch (e) {
       alert(e instanceof Error ? e.message : String(e));
     }

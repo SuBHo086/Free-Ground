@@ -9,13 +9,14 @@ import { useHandedFiles, usePreset } from "./handoff";
 import { extOf, toolIcon } from "./looks";
 import { formatSize } from "./format";
 import { loadNaming, saveNaming } from "./prefs";
-import { canReplaceInPlace, saveFile } from "./save";
+import { canReplaceInPlace, NOT_SAVED, saveFiles } from "./save";
 import { Icon } from "./icons";
 import { FileIcon } from "./FileIcon";
 import { ResultPreview } from "./ResultPreview";
 import { useDeleter } from "./useDeleter";
 import { canBrowse, sourceOf } from "./allfiles";
 import { BackLink } from "./BackLink";
+import { useKeepFiles } from "./nav";
 import { addRecent } from "./recent";
 import { doneMessage } from "./resultMessage";
 import { showError, showOk } from "./toast";
@@ -35,6 +36,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
     return tool.multiple ? ok : ok.slice(0, 1);
   });
   const [files, setFiles] = useState<File[]>(handed);
+  useKeepFiles(files);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [results, setResults] = useState<FileOutput[] | null>(null);
@@ -166,12 +168,10 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
     if (!results) return;
     setError("");
     try {
-      for (const [i, o] of results.entries()) {
-        const name = nameOf(o, i);
-        const how = await saveFile(name, o.data, o.mime, effective.mode === "replace");
-        if (how === "cancelled") return setSaveMsg("Not saved.");
-        setSaveMsg(how === "picked" ? `Saved as ${name}.` : `Saved as a new file named ${name} (check your Downloads folder).`);
-      }
+      const how = await saveFiles(results.map((o, i) => ({ name: nameOf(o, i), data: o.data, mime: o.mime })), effective.mode === "replace");
+      if (how === "cancelled") return setSaveMsg(NOT_SAVED);
+      const what = results.length === 1 ? nameOf(results[0]!, 0) : `${results.length} files`;
+      setSaveMsg(canBrowse ? `Sent ${what} to the app you chose.` : how === "picked" ? `Saved ${what}.` : `Saved ${what} (check your Downloads folder).`);
       if (!canBrowse) showOk(results.length === 1 ? `Saved as ${nameOf(results[0]!, 0)}` : `Saved ${results.length} files`); // on Android the Share sheet is the confirmation
       if (delOrig && originals.length) deleter.request(originals); // only after every file saved without a problem
     } catch (e) {

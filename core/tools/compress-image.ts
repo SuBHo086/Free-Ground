@@ -1,3 +1,4 @@
+import { addNote, eachFile } from "../batch";
 import type { FileOutput, ToolRun } from "../types";
 import { canSaveWebp, decodeBitmap, drawOnWhite, saveCanvas, sniff, uniqueName } from "../image";
 import { optionText } from "../pdfutil";
@@ -59,7 +60,7 @@ export const run: ToolRun = async (files, options, ctx) => {
   const out: FileOutput[] = [];
   const used = new Set<string>();
   const notes: string[] = [];
-  for (const [i, f] of files.entries()) {
+  const left = await eachFile(files, ctx, async (f) => {
     const bmp = await decodeBitmap(f.name, f.data);
     try {
       const fitScale = longest ? Math.min(1, longest / Math.max(bmp.width, bmp.height)) : 1;
@@ -94,8 +95,8 @@ export const run: ToolRun = async (files, options, ctx) => {
     } finally {
       bmp.close();
     }
-    ctx.onProgress?.((i + 1) / files.length);
-  }
+  });
   if (notes.length) out[0]!.note = notes.join(" ");
+  addNote(out, left);
   return out;
 };

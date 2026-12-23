@@ -6,7 +6,7 @@ import { About } from "./About";
 import { ToolPage } from "./ToolPage";
 import { App as NativeApp } from "@capacitor/app";
 import { canBrowse } from "./allfiles";
-import { canGoBack, onNavigate, restoreScroll } from "./nav";
+import { canGoBack, mayNavigate, numberPage, onNavigate, restoreScroll } from "./nav";
 import { ToastHost } from "./toast";
 import { Footer } from "./Footer";
 import { FormatPage } from "./FormatPage";
@@ -22,6 +22,7 @@ import { desktop } from "./desktop";
 
 // The reader brings pdf.js (~1.8 MB raw), so it loads only when someone opens it.
 const Viewer = lazy(() => import("./viewer/Viewer"));
+const Licences = lazy(() => import("./Licences"));
 const Trash = lazy(() => import("./Trash")); // Android app only: restore or delete files moved to the Trash
 const Browse = lazy(() => import("./Browse")); // Android app only: browse the phone for documents
 const FileView = lazy(() => import("./viewer/FileView")); // everything that is not a PDF
@@ -35,8 +36,10 @@ const useHash = () => {
   useEffect(() => {
     history.scrollRestoration = "manual"; // we put each page back where you left it ourselves (see nav.ts)
     const on = () => {
+      if (!mayNavigate()) return; // unsaved changes, and the person chose to stay
       setBarForced(false); // a new page starts with the usual bar or action button
-      const back = onNavigate(location.hash, window.scrollY); // a step back returns to the old scroll place
+      const back = onNavigate(history.state?.fg, window.scrollY); // a step back returns to the old scroll place
+      numberPage();
       setHash(location.hash);
       if (back === null) window.scrollTo(0, 0); else restoreScroll(back);
     };
@@ -120,6 +123,7 @@ export function App() {
   const trashing = hash === "#/trash";
   const settings = hash === "#/settings";
   const about = hash === "#/about";
+  const licences = hash === "#/licences";
   const format = hash.startsWith("#/format/") ? formatById(decodeURIComponent(hash.slice(9))) : undefined;
   if (hash === "#/engine-check") return <Suspense fallback={null}><div className="page"><EngineCheck /></div></Suspense>;
   if (hash === "#/ring") return <Suspense fallback={null}><Ring /></Suspense>;
@@ -130,7 +134,7 @@ export function App() {
         <div className="top-in">
           <a className="brand" href="#/"><img className="logo" src="icons/icon-192.png" alt="" width="28" height="28" />Free Ground</a>
           {hash !== "" && hash !== "#/" && <span className="top-sep" aria-hidden="true" />}
-          <span className="top-where">{viewing ? "Reader" : browsing ? "Browse this phone" : trashing ? "Trash" : format ? format.name : opening ? "Open a file" : settings ? "Settings" : about ? "About" : tool ? tool.name : ""}</span>
+          <span className="top-where">{viewing ? "Reader" : browsing ? "Browse this phone" : trashing ? "Trash" : format ? format.name : opening ? "Open a file" : settings ? "Settings" : about ? "About" : licences ? "Licences" : tool ? tool.name : ""}</span>
           <span className="top-right">
             <a className="theme-btn" href="#/settings" aria-label="Settings" title="Settings"><Gear /></a>
             <ThemeButton />
@@ -149,6 +153,8 @@ export function App() {
           <Suspense fallback={<p className="muted">Loading…</p>}><FileView /></Suspense>
         ) : settings ? (
           <Settings />
+        ) : licences ? (
+          <Suspense fallback={<p className="muted">Loading…</p>}><Licences /></Suspense>
         ) : about ? (
           <About />
         ) : hash.startsWith("#/format/") ? (

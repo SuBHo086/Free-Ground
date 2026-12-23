@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, type PDFFont, type PDFPage, type PDFStream } from "@cantoo/pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFContext, type PDFFont, type PDFObject, type PDFPage } from "@cantoo/pdf-lib";
 import type { FileInput } from "./types";
 
 /** Open a PDF without stamping our (or pdf-lib's) name or date into it. */
@@ -42,6 +42,49 @@ export function dropUnusedXObjects(doc: PDFDocument, only?: number[]): void {
       /* leave this page untouched */
     }
   }
+}
+
+/** Delete every object that cannot be reached from the document's root. */
+export function dropUnreachable(c: PDFContext): number {
+  const seen = new Set<string>();
+  const stack: PDFObject[] = [];
+  const push = (o: PDFObject | undefined) => { if (o) stack.push(o); };
+  push(c.trailerInfo.Root);
+  push(c.trailerInfo.Info);
+  push(c.trailerInfo.Encrypt);
+  while (stack.length) {
+    const o = stack.pop()!;
+    if (o instanceof PDFRef) {
+      const k = o.tag;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      push(c.lookup(o));
+    } else if (o instanceof PDFDict) {
+      for (const v of o.values()) push(v);
+    } else if (o instanceof PDFArray) {
+      for (const v of o.asArray()) push(v);
+    } else if (o instanceof PDFStream) {
+      push(o.dict);
+    }
+  }
+  let dropped = 0;
+  for (const [ref] of c.enumerateIndirectObjects()) {
+    if (!seen.has(ref.tag)) { c.delete(ref); dropped++; }
+  }
+  return dropped;
+}
+
+/** Copying pages into a new PDF leaves behind what belongs to the whole document. Says what was lost, or nothing. */
+export function lostNote(docs: PDFDocument[]): string | undefined {
+  const has = (key: string, list: string) => docs.some((d) => {
+    try {
+      const o = d.catalog.lookupMaybe(PDFName.of(key), PDFDict);
+      const v = o?.lookup(PDFName.of(list));
+      return v instanceof PDFArray ? v.size() > 0 : !!v;
+    } catch { return false; }
+  });
+  const lost = [has("AcroForm", "Fields") && "fillable form fields", has("Outlines", "First") && "bookmarks"].filter(Boolean);
+  return lost.length ? `Not carried over to the new file: ${lost.join(" and ")}.` : undefined;
 }
 
 export const newPdf = () => PDFDocument.create({ updateMetadata: false });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { keptFiles } from "./nav";
 
 // Files handed from one screen to the next (home drop box or reader -> a tool). Memory only.
 let pending: File[] = [];
@@ -7,9 +8,10 @@ export const giveFiles = (files: File[]) => void (pending = files);
 /**
  * Receive handed-over files. They are only READ while the screen is built (React may build it twice),
  * and cleared once it is actually on screen, so nothing is lost and nothing lingers.
+ * With nothing handed over (you came Back), the files this page had open are used again.
  */
 export function useHandedFiles<T>(pick: (files: File[]) => T): T {
-  const [value] = useState(() => pick(pending));
+  const [value] = useState(() => pick(pending.length ? pending : keptFiles()));
   useEffect(() => { pending = []; }, []);
   return value;
 }

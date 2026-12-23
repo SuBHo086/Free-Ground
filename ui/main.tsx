@@ -5,6 +5,7 @@ import "./styles.css";
 import { applyTheme, initialTheme } from "./theme";
 import { applyAccent, storedAccent } from "./accent";
 import { canBrowse as inNativeApp } from "./allfiles";
+import { clearShared } from "./save";
 import { desktop, isRingWindow, listenForQuickMenu } from "./desktop";
 
 applyAccent(storedAccent());
@@ -26,6 +27,8 @@ if (isRingWindow) {
   document.documentElement.classList.add("ring-mode"); // see-through window
 }
 else listenForQuickMenu();
+
+void clearShared(); // phone app: copies made for earlier Share sheets
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -17,3 +17,8 @@ spikes/**/*.err
 release/
 src-tauri/target/
 src-tauri/gen/
+
+# Android signing key: never publish
+keystore.properties
+*.jks
+*.keystore

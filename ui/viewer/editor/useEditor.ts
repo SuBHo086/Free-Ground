@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FontFamily, Mark } from "../../../core/edit-ops";
 import { runTool } from "../../../core/run";
+import { NOT_SAVED } from "../../save";
+import { okToLeave } from "../../nav";
 import { saveWithPrefs } from "../../saveAs";
 import { useHistory } from "./history";
 import { startMupdf, type MupdfClient } from "../../../core/mupdf-client";
@@ -95,12 +97,12 @@ export function useEditor(file: File | null) {
 
   /** Leave edit mode. Asks first if there are unsaved changes. */
   const exit = useCallback((): boolean => {
-    if (dirty && !window.confirm("Leave without saving? Your changes will be lost.")) return false;
+    if (!okToLeave()) return false;
     reset();
     setActive(false);
     stopEngine();
     return true;
-  }, [dirty, reset]);
+  }, [reset, stopEngine]);
 
   const save = useCallback(async () => {
     if (!file || marks.length === 0 || saving) return;
@@ -112,7 +114,7 @@ export function useEditor(file: File | null) {
       const out = await runTool("edit-pdf", [{ name: file.name, data }], { marks: sent.map(({ id: _id, ...m }) => m) }, () => {}).promise;
       const r = out[0]!;
       const text = await saveWithPrefs(file.name, r.data, "application/pdf");
-      saved.current = sent;
+      if (text !== NOT_SAVED) saved.current = sent;
       setMessage({ text: text + (r.note ? " " + r.note : ""), error: false });
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : "Could not save.", error: true });

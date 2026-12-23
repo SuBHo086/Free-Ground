@@ -57,7 +57,7 @@ function Developer() {
         <ul className="dev-libs">
           {BUILT_WITH.map(([n, lic, what]) => <li key={n}><strong>{n}</strong> <span className="muted">· {lic} · {what}</span></li>)}
         </ul>
-        <p className="muted dev-note">Free Ground is open source, so these libraries and their licences stay open too.</p>
+        <p className="muted dev-note">Free Ground is open source, so these libraries and their licences stay open too. <a href="#/licences">Read the licences</a></p>
       </section>
     </div>
   );

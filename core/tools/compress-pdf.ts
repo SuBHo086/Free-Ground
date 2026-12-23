@@ -1,7 +1,8 @@
-import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, type PDFContext, type PDFObject } from "@cantoo/pdf-lib";
+import { PDFArray, PDFName, PDFRawStream, PDFRef, PDFStream, type PDFContext, type PDFObject } from "@cantoo/pdf-lib";
 import type { FileOutput, ToolRun } from "../types";
 import { canRecode, recodeJpeg } from "../image";
-import { loadPdf, newPdf, optionText, pdfName } from "../pdfutil";
+import { addNote, eachFile } from "../batch";
+import { dropUnreachable, loadPdf, newPdf, optionText, pdfName } from "../pdfutil";
 import { openRenderer, type PageRenderer } from "../render";
 
 /**
@@ -42,26 +43,10 @@ export function squeezePlan(s: number):
  */
 export const run: ToolRun = async (files, options, ctx) => {
   const outs: FileOutput[] = [];
-  const bad: string[] = [];
-  for (const [i, f] of files.entries()) {
-    const part = { onProgress: (p: number) => ctx.onProgress?.((i + p) / files.length) };
-    try {
-      outs.push(...(await one(f, options, part)));
-    } catch (e) {
-      if (files.length === 1) throw e;
-      bad.push(f.name);
-    }
-    ctx.onProgress?.((i + 1) / files.length);
-  }
-  if (!outs.length) throw new Error(`None of these ${files.length} PDFs could be read. They may be damaged or password-protected.`);
-  if (bad.length) {
-    // shown with a result that has no note of its own, so it reads as its own line
-    const free = outs.findIndex((o) => !o.note);
-    const at = free === -1 ? outs.length - 1 : free;
-    const last = outs[at]!;
-    const left = `Left out ${bad.length === 1 ? "1 file" : `${bad.length} files`} that could not be read (damaged or password-protected): ${bad.join(", ")}.`;
-    outs[at] = { ...last, note: last.note ? `${last.note} ${left}` : left };
-  }
+  const left = await eachFile(files, ctx, async (f, i) => {
+    outs.push(...(await one(f, options, { onProgress: (p: number) => ctx.onProgress?.((i + p) / files.length) })));
+  });
+  addNote(outs, left);
   return outs;
 };
 
@@ -259,36 +244,6 @@ export async function shrinkJpegs(c: PDFContext, p: { maxSide: number; quality: 
     replaced++;
   }
   return replaced;
-}
-
-/** Delete every object that cannot be reached from the document's root. */
-export function dropUnreachable(c: PDFContext): number {
-  const seen = new Set<string>();
-  const stack: PDFObject[] = [];
-  const push = (o: PDFObject | undefined) => { if (o) stack.push(o); };
-  push(c.trailerInfo.Root);
-  push(c.trailerInfo.Info);
-  push(c.trailerInfo.Encrypt);
-  while (stack.length) {
-    const o = stack.pop()!;
-    if (o instanceof PDFRef) {
-      const k = o.tag;
-      if (seen.has(k)) continue;
-      seen.add(k);
-      push(c.lookup(o));
-    } else if (o instanceof PDFDict) {
-      for (const v of o.values()) push(v);
-    } else if (o instanceof PDFArray) {
-      for (const v of o.asArray()) push(v);
-    } else if (o instanceof PDFStream) {
-      push(o.dict);
-    }
-  }
-  let dropped = 0;
-  for (const [ref] of c.enumerateIndirectObjects()) {
-    if (!seen.has(ref.tag)) { c.delete(ref); dropped++; }
-  }
-  return dropped;
 }
 
 /** Streams stored with no compression at all get lossless Flate. Anything already filtered is left exactly as it is. */

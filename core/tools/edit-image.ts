@@ -1,3 +1,4 @@
+import { addNote, eachFile } from "../batch";
 import type { FileOutput, ToolRun } from "../types";
 import { decodeBitmap, drawOnWhite, saveCanvas, sniff, uniqueName } from "../image";
 import { optionText } from "../pdfutil";
@@ -54,7 +55,7 @@ export const run: ToolRun = async (files, options, ctx) => {
 
   const out: FileOutput[] = [];
   const used = new Set<string>();
-  for (const [i, f] of files.entries()) {
+  const left = await eachFile(files, ctx, async (f) => {
     const kind = want === "same" ? sniff(f.data) : (want as "jpg" | "png" | "webp");
     if (!kind) throw new Error(`"${f.name}" is not a JPG, PNG or WebP picture.`);
     const bmp = await decodeBitmap(f.name, f.data);
@@ -79,7 +80,7 @@ export const run: ToolRun = async (files, options, ctx) => {
     } finally {
       bmp.close();
     }
-    ctx.onProgress?.((i + 1) / files.length);
-  }
+  });
+  addNote(out, left);
   return out;
 };

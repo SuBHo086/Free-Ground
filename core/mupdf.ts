@@ -130,7 +130,8 @@ export async function removeText(data: Uint8Array, boxes: { page: number; x: num
         page.destroy();
       }
     }
-    const buf = doc.saveToBuffer("compress");
+    // "garbage": the page's old drawing, with the removed words in it, is otherwise left inside the file.
+    const buf = doc.saveToBuffer("compress,garbage=deduplicate");
     try { return buf.asUint8Array().slice(); } finally { buf.destroy(); }
   } finally {
     d.destroy();

@@ -201,9 +201,12 @@ public class AllFilesPlugin extends Plugin {
             byte[] b = new byte[(int) idx.length()];
             int off = 0, n;
             while (off < b.length && (n = in.read(b, off, b.length - off)) > 0) off += n;
-            return new JSONArray(new String(b, StandardCharsets.UTF_8));
+            JSONArray all = new JSONArray(new String(b, StandardCharsets.UTF_8)), ok = new JSONArray();
+            // The folder is on shared storage, so do not trust the list: an id may only name a file inside the trash.
+            for (int i = 0; i < all.length(); i++) if (!all.getJSONObject(i).getString("id").contains("/")) ok.put(all.get(i));
+            return ok;
         } catch (Exception e) {
-            return new JSONArray();
+            return new JSONArray(); // missing or damaged: addLost() below finds the files again
         }
     }
 
@@ -218,6 +221,30 @@ public class AllFilesPlugin extends Plugin {
         if (!tmp.renameTo(new File(dir, ".index.json"))) {
             new File(dir, ".index.json").delete();
             if (!tmp.renameTo(new File(dir, ".index.json"))) throw new IOException("Could not update the trash list");
+        }
+    }
+
+    /** The name a trashed file is stored under. It carries the real name, so the file can be recognised even without the list. */
+    private String trashId(int i, String name) {
+        String plain = System.currentTimeMillis() + "-" + i;
+        return name.getBytes(StandardCharsets.UTF_8).length > 200 ? plain : plain + "-" + name; // Android allows 255 bytes
+    }
+
+    /** Files in the trash that the list does not know (the list was damaged or lost): add them, to be restored into Download. */
+    private void addLost(JSONArray index) throws org.json.JSONException {
+        Set<String> known = new HashSet<>();
+        for (int i = 0; i < index.length(); i++) known.add(index.getJSONObject(i).getString("id"));
+        File[] kids = trashDir().listFiles();
+        if (kids == null) return;
+        for (File k : kids) {
+            String id = k.getName();
+            if (id.startsWith(".") || !k.isFile() || known.contains(id)) continue;
+            String name = id.replaceFirst("^\\d+-\\d+-", "");
+            if (name.equals(id)) name = "Recovered file " + id;
+            JSONObject e = new JSONObject();
+            e.put("id", id); e.put("name", name); e.put("orig", new File(new File(root(), "Download"), name).getPath());
+            e.put("size", k.length()); e.put("deleted", k.lastModified());
+            index.put(e);
         }
     }
 
@@ -245,29 +272,34 @@ public class AllFilesPlugin extends Plugin {
             JSONArray index = readIndex();
             JSArray done = new JSArray(), failed = new JSArray(), moved = new JSArray();
             JSArray paths = pathsOf(call, "paths");
+            java.util.List<Object[]> todo = new java.util.ArrayList<>(); // path, file, id
             for (int i = 0; i < paths.length(); i++) {
                 String p = paths.getString(i);
                 try {
                     File f = inside(p);
                     if (inTrash(f)) { failed.put(failure(p, "It is already in the trash.")); continue; }
                     if (!f.isFile()) { failed.put(failure(p, "It is not a file.")); continue; }
-                    String id = System.currentTimeMillis() + "-" + i;
-                    File dest = new File(trashDir(), id);
-                    long size = f.length();
-                    if (!f.renameTo(dest)) { failed.put(failure(p, "Android would not let the app move it.")); continue; }
+                    String id = trashId(i, f.getName());
                     JSONObject e = new JSONObject();
-                    e.put("id", id); e.put("name", f.getName()); e.put("orig", f.getPath()); e.put("size", size); e.put("deleted", System.currentTimeMillis());
+                    e.put("id", id); e.put("name", f.getName()); e.put("orig", f.getPath()); e.put("size", f.length()); e.put("deleted", System.currentTimeMillis());
                     index.put(e);
-                    done.put(p);
-                    JSObject m = new JSObject();
-                    m.put("path", p);
-                    m.put("id", id);
-                    moved.put(m);
+                    todo.add(new Object[] { p, f, id });
                 } catch (Exception e) {
                     failed.put(failure(p, "It could not be moved."));
                 }
             }
-            writeIndex(index);
+            // The list is written BEFORE anything moves: if the phone stops half way, nothing is in the trash unlisted.
+            // An entry whose file never arrived is dropped again by trashList.
+            if (!todo.isEmpty()) writeIndex(index);
+            for (Object[] t : todo) {
+                String p = (String) t[0], id = (String) t[2];
+                if (!((File) t[1]).renameTo(new File(trashDir(), id))) { failed.put(failure(p, "Android would not let the app move it.")); continue; }
+                done.put(p);
+                JSObject m = new JSObject();
+                m.put("path", p);
+                m.put("id", id);
+                moved.put(m);
+            }
             JSObject r = new JSObject();
             r.put("done", done);
             r.put("failed", failed);
@@ -310,6 +342,8 @@ public class AllFilesPlugin extends Plugin {
         if (!granted()) { call.reject("Access to files has not been allowed yet."); return; }
         try {
             JSONArray index = readIndex(), keep = new JSONArray();
+            int listed = index.length();
+            addLost(index);
             JSArray items = new JSArray();
             for (int i = 0; i < index.length(); i++) {
                 JSONObject e = index.getJSONObject(i);
@@ -317,7 +351,7 @@ public class AllFilesPlugin extends Plugin {
                 keep.put(e);
                 items.put(e);
             }
-            if (keep.length() != index.length()) writeIndex(keep);
+            if (keep.length() != listed || index.length() != listed) writeIndex(keep);
             JSObject r = new JSObject();
             r.put("items", items);
             call.resolve(r);

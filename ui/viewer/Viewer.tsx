@@ -4,7 +4,7 @@ import { DropZone } from "../DropZone";
 import { formatSize } from "../format";
 import { giveFiles, useHandedFiles, usePreset } from "../handoff";
 import { canBrowse, sourceOf } from "../allfiles";
-import { canGoBack, goBack } from "../nav";
+import { canGoBack, goBack, keepFiles, useKeepFiles, useLeaveGuard } from "../nav";
 import { BackLink } from "../BackLink";
 import { useDeleter } from "../useDeleter";
 import { useGestureZoom } from "./zoom";
@@ -57,9 +57,10 @@ const THUMB_W = 104;
 export default function Viewer() {
   const handed = useHandedFiles((all) => all.find((f) => extOf(f.name) === ".pdf") ?? null);
   const [file, setFile] = useState<File | null>(handed);
+  useKeepFiles(file ? [file] : []);
   const cameFrom = useRef(handed !== null); // opened from another screen (Browse, Home, a tool): closing goes back there
   const source = canBrowse && file ? sourceOf(file) : undefined; // where the file is on the phone, if it came from Browse
-  const deleter = useDeleter({ onGone: () => goBack("#/browse") });
+  const deleter = useDeleter({ onGone: () => { keepFiles([]); goBack("#/browse"); } });
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [aspect, setAspect] = useState(1.414);
   const [pageW, setPageW] = useState(0); // page width at 100%, in CSS pixels
@@ -75,6 +76,7 @@ export default function Viewer() {
   const [reading, setReading] = useState(false); // Reading mode: only the pages, nothing else
   const density = useMemo(renderDensity, []);
   const editor = useEditor(file);
+  useLeaveGuard(() => editor.dirty);
   // Quick menu "Edit": turn the editor on once the pages are there.
   const startEdit = usePreset().edit;
   useEffect(() => { if (startEdit && doc) editor.setActive(true); }, [startEdit, doc]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,5 +1,5 @@
 import type { ToolRun } from "../types";
-import { dropUnusedXObjects, loadPdf, newPdf, optionText, parseRangeGroups, pdfName } from "../pdfutil";
+import { dropUnusedXObjects, loadPdf, lostNote, newPdf, optionText, parseRangeGroups, pdfName } from "../pdfutil";
 
 // "3" alone = a new file after every 3 pages. Anything else is ranges: "1-3, 4-6, 7-" = one file per part.
 export const run: ToolRun = async (files, options, ctx) => {
@@ -18,12 +18,13 @@ export const run: ToolRun = async (files, options, ctx) => {
   }
   if (groups.length < 2) throw new Error("That would give only one file, so nothing is split. Try a smaller number or more ranges.");
 
+  const note = lostNote([src]);
   const out = [];
   for (const [i, g] of groups.entries()) {
     const doc = await newPdf();
     dropUnusedXObjects(src, g);
     for (const p of await doc.copyPages(src, g)) doc.addPage(p);
-    out.push({ name: pdfName(files[0]!.name, `_part${i + 1}`), data: await doc.save(), mime: "application/pdf" });
+    out.push({ name: pdfName(files[0]!.name, `_part${i + 1}`), data: await doc.save(), mime: "application/pdf", note });
     ctx.onProgress?.((i + 1) / groups.length);
   }
   return out;
