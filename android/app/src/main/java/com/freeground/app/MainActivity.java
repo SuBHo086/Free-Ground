@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AllFilesPlugin.class); // must come before super.onCreate
+        registerPlugin(JobNoticePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Phones scroll by touch: no scroll bar drawn over the page.

@@ -1,6 +1,6 @@
 [package]
 name = "free-ground"
-version = "0.2.0"
+version = "0.2.1"
 description = "Free offline document toolbox"
 authors = ["SuBHo"]
 license = ""
@@ -26,4 +26,4 @@ tauri-plugin-autostart = "2.5"
 tauri-plugin-single-instance = "2.3"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications", "Win32_Foundation", "Win32_System_Com", "Win32_System_Variant", "Win32_System_Ole", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }

@@ -34,7 +34,7 @@ export default function OfficeView({ kind, file, data }: { kind: "docx" | "xlsx"
     return () => clearTimeout(t);
   }, [data]);
   if (!state) return <p className="muted" aria-live="polite">Reading the {kind === "docx" ? "document" : "workbook"}…</p>;
-  const bad = <p className="error" role="alert">This {kind === "docx" ? "document" : "workbook"} could not be read. It may be damaged, password-protected, or an older format.</p>;
+  const bad = <p className="error" role="alert">This {kind === "docx" ? "document" : "workbook"} could not be read. It may be damaged, password-protected, an older format, or too big to open safely.</p>;
   if (state === "error") return bad;
   try {
     return kind === "docx" ? <DocxView file={file} data={data} parts={state.parts} /> : <XlsxView file={file} data={data} parts={state.parts} />;

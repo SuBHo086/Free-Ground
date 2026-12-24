@@ -4,12 +4,21 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { openEpub, parseChapter } from "./epub";
 import { openPptx } from "./pptx";
-import { resolvePath } from "./zipfile";
+import { entries, resolvePath } from "./zipfile";
 
 // Node has no browser XML reader: use the same kind of parser for the tests.
 (globalThis as unknown as { DOMParser: unknown }).DOMParser = XmlDomParser;
 
 const zip = (files: Record<string, string>) => zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
+
+describe("entries", () => {
+  it("refuses a small file that would unpack to more than 300 MB", () => {
+    const big = new Uint8Array(45_000_000);
+    const bomb = (n: number) => zipSync(Object.fromEntries(Array.from({ length: n }, (_, i) => [`word/media/${i}.png`, big])), { level: 1 });
+    expect(() => entries(bomb(7), () => true)).toThrow("too big");
+    expect(Object.keys(entries(bomb(2), () => true))).toHaveLength(2);
+  });
+});
 
 describe("resolvePath", () => {
   it("follows .., folders, spaces and #parts", () => {

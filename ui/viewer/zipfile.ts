@@ -17,6 +17,7 @@ export function resolvePath(base: string, rel: string): string {
 }
 
 const MAX_PART = 50_000_000; // one part bigger than this is ignored (guards against zip bombs)
+const MAX_TOTAL = 300_000_000; // a document that unpacks to more than this is refused: it would use up a phone's memory
 
 /** Unpack just one file from a ZIP. */
 export function entry(data: Uint8Array, name: string): Uint8Array | null {
@@ -27,8 +28,11 @@ export function entry(data: Uint8Array, name: string): Uint8Array | null {
   }
 }
 
-/** Unpack every file whose name passes `want`. */
+/** Unpack every file whose name passes `want`. Throws, before unpacking anything, when they are too big together. */
 export function entries(data: Uint8Array, want: (name: string) => boolean): Record<string, Uint8Array> {
+  let total = 0;
+  unzipSync(data, { filter: (f) => { if (want(f.name)) total += f.originalSize; return false; } }); // sizes only
+  if (total > MAX_TOTAL) throw new Error("too big");
   return unzipSync(data, { filter: (f) => want(f.name) && f.originalSize <= MAX_PART });
 }
 

@@ -9,6 +9,16 @@ export function decodeText(d: Uint8Array): string {
   }
 }
 
+/**
+ * A web page file made safe to show. <link rel="preconnect"> and "dns-prefetch" contact a server even though our CSP blocks
+ * every request, so a file could tell its author it was opened. Such tags become <bgsound>, a tag browsers ignore.
+ * Done on the raw text, not a parsed copy: a tag can only start with these exact letters, so there is no way to disguise one.
+ * A frame's own page (srcdoc) could hide the same tags in coded letters, so frames become inert <template>s.
+ * Pressing a link also contacts its server (the page itself is then blocked), so links become plain underlined text (<ins>).
+ */
+export const quietHtml = (html: string): string =>
+  html.replace(/<(?:link|meta|area)(?=[\s/>])/gi, "<bgsound").replace(/<(\/?)iframe(?=[\s/>])/gi, "<$1template").replace(/<(\/?)a(?=[\s/>])/gi, "<$1ins");
+
 /** Split CSV/TSV text into rows. Handles "quoted, fields", "" for a quote, and line breaks inside quotes. */
 export function parseCsv(text: string, delim: string): string[][] {
   const rows: string[][] = [];

@@ -21,6 +21,49 @@ fn open_in_browser(url: &str) {
 #[cfg(not(windows))]
 fn open_in_browser(_url: &str) {}
 
+/// The name Windows knows the app by. Notifications only appear when the Start menu shortcut carries the same name
+/// (AppUserModelID in installer/free-ground.iss).
+#[cfg(windows)]
+const APP_ID: windows::core::PCWSTR = windows::core::w!("com.freeground.app");
+
+/// "Your files are ready": a normal Windows notification, made on this PC. Clicking it brings the window back.
+#[cfg(windows)]
+#[tauri::command]
+fn notify(app: AppHandle, title: String, text: String) -> Result<(), String> {
+    use windows::{core::HSTRING, Data::Xml::Dom::XmlDocument, Foundation::TypedEventHandler, UI::Notifications::{ToastNotification, ToastNotificationManager}};
+    static LAST: Mutex<Option<ToastNotification>> = Mutex::new(None); // kept, or Windows forgets what a click should do
+    let safe = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let lines: String = std::iter::once(title.as_str()).chain(text.lines()).map(|l| format!("<text>{}</text>", safe(l))).collect();
+    let show = || -> windows::core::Result<()> {
+        let xml = XmlDocument::new()?;
+        xml.LoadXml(&HSTRING::from(format!("<toast><visual><binding template=\"ToastGeneric\">{lines}</binding></visual></toast>")))?;
+        let toast = ToastNotification::CreateToastNotification(&xml)?;
+        toast.Activated(&TypedEventHandler::new(move |_, _| {
+            show_main(&app);
+            Ok(())
+        }))?;
+        ToastNotificationManager::CreateToastNotifierWithId(&unsafe { APP_ID.to_hstring() })?.Show(&toast)?;
+        *LAST.lock().unwrap() = Some(toast);
+        Ok(())
+    };
+    show().map_err(|e| e.to_string())
+}
+/// False when notifications are off in Windows Settings, for every app or just this one.
+#[cfg(windows)]
+#[tauri::command]
+fn notify_allowed() -> bool {
+    use windows::UI::Notifications::{NotificationSetting, ToastNotificationManager};
+    ToastNotificationManager::CreateToastNotifierWithId(&unsafe { APP_ID.to_hstring() }).and_then(|n| n.Setting()).is_ok_and(|s| s == NotificationSetting::Enabled)
+}
+#[cfg(not(windows))]
+#[tauri::command]
+fn notify_allowed() -> bool {
+    false
+}
+#[cfg(not(windows))]
+#[tauri::command]
+fn notify(_title: String, _text: String) {}
+
 const DEFAULT_SHORTCUT: &str = "ctrl+alt+f";
 
 /// The quick-menu shortcut in use, and the tray menu line that shows it. The user can change it (set_shortcut);
@@ -196,6 +239,10 @@ fn read_picked(path: String, picked: tauri::State<Picked>) -> Result<tauri::ipc:
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    unsafe {
+        let _ = windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(APP_ID);
+    }
     tauri::Builder::default()
         // Opening Free Ground again while it runs near the clock just shows the window (and keeps one shortcut owner).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
@@ -212,7 +259,7 @@ pub fn run() {
         .manage(Picked::default())
         .manage(Keys { current: Mutex::new(DEFAULT_SHORTCUT.into()), active: Mutex::new(false), hint: Mutex::new(None) })
         .manage(Shown(Mutex::new(std::time::Instant::now())))
-        .invoke_handler(tauri::generate_handler![ring_files, ring_close, ring_pick, read_picked, get_shortcut, set_shortcut])
+        .invoke_handler(tauri::generate_handler![ring_files, ring_close, ring_pick, read_picked, get_shortcut, set_shortcut, notify, notify_allowed])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is made here (not from the config alone) so it can use the fresh storage folder.

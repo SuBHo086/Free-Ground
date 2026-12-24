@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
+import { canOpen } from "./safehtml";
 
 // A small, safe Markdown renderer. It builds React elements (never HTML strings), so a file cannot inject scripts.
 // Supported: headings, paragraphs, bold, italic, `code`, code blocks, quotes, lists, tables, rules, links.
 // Pictures are shown as their description (loading them would mean a network request, which we never make).
 // shortcut: no nested lists, no footnotes, no HTML inside Markdown, upgrade if real files need them.
 
-const SAFE_LINK = /^(https?:|mailto:)/i;
-const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*|__[^_]+__)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(!?\[[^\]]*\]\([^)\s]*\))/;
+// Each part stops at its own opening mark or a length limit: without that, a crafted file could freeze the app.
+const INLINE = /(`[^`]+`)|(\*\*[^*]+\*\*|__[^_]+__)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(!?\[[^[\]]*\]\([^)\s]{0,2000}\))/;
 
 function inline(s: string, k = "i"): ReactNode[] {
   const out: ReactNode[] = [];
@@ -22,8 +23,8 @@ function inline(s: string, k = "i"): ReactNode[] {
     else {
       const [, bang, label, url] = /^(!?)\[([^\]]*)\]\(([^)]*)\)$/.exec(tok)!;
       if (bang) out.push(<span key={key} className="md-img">[picture: {label || "no description"}]</span>);
-      else if (SAFE_LINK.test(url!)) out.push(<a key={key} href={url} target="_blank" rel="noopener noreferrer">{label || url}</a>);
-      else out.push(<span key={key}>{label} ({url})</span>); // unsafe or relative link: shown, not clickable
+      else if (canOpen(url!)) out.push(<a key={key} href={url} target="_blank" rel="noopener noreferrer">{label || url}</a>);
+      else out.push(<span key={key}>{label} ({url})</span>); // unsafe or relative link, or the Windows app: shown, not clickable
     }
     rest = rest.slice(m.index + tok.length);
   }
@@ -31,6 +32,10 @@ function inline(s: string, k = "i"): ReactNode[] {
 }
 
 const cells = (l: string) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+/** The |---|:--:| line under a table's heading. */
+const isRuler = (l: string) => cells(l).every((c) => /^:?-{2,}:?$/.test(c));
+/** Heading text without the closing marks in "## Title ##". */
+const unhash = (s: string) => { let n = s.trimEnd().length; while (s[n - 1] === "#") n--; return s.slice(0, n).trimEnd(); };
 
 export function Markdown({ text }: { text: string }) {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
@@ -48,8 +53,8 @@ export function Markdown({ text }: { text: string }) {
       blocks.push(<pre key={k}><code>{body.join("\n")}</code></pre>);
       continue;
     }
-    const h = /^(#{1,6})\s+(.*?)\s*#*$/.exec(line);
-    if (h) { const Tag = `h${h[1]!.length}` as "h1"; blocks.push(<Tag key={k}>{inline(h[2]!)}</Tag>); i++; continue; }
+    const h = /^(#{1,6})\s+(.*)$/.exec(line);
+    if (h) { const Tag = `h${h[1]!.length}` as "h1"; blocks.push(<Tag key={k}>{inline(unhash(h[2]!))}</Tag>); i++; continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { blocks.push(<hr key={k} />); i++; continue; }
     if (line.startsWith(">")) {
       const q: string[] = [];
@@ -57,7 +62,7 @@ export function Markdown({ text }: { text: string }) {
       blocks.push(<blockquote key={k}>{inline(q.join(" "))}</blockquote>);
       continue;
     }
-    if (line.includes("|") && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1] ?? "")) {
+    if (line.includes("|") && isRuler(lines[i + 1] ?? "")) {
       const head = cells(line), body: string[][] = [];
       for (i += 2; i < lines.length && lines[i]!.includes("|") && lines[i]!.trim(); i++) body.push(cells(lines[i]!));
       blocks.push(

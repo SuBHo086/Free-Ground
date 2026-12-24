@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeText, guessDelimiter, parseCsv } from "./text";
+import { decodeText, guessDelimiter, parseCsv, quietHtml } from "./text";
 
 describe("decodeText", () => {
   it("reads UTF-8, Hindi included, and drops a BOM-free file as is", () => {
@@ -31,5 +31,17 @@ describe("parseCsv", () => {
     expect(guessDelimiter("a,b\n1,2", "x.csv")).toBe(",");
     expect(guessDelimiter("a b", "x.tsv")).toBe("\t");
     expect(guessDelimiter("single", "x.csv")).toBe(",");
+  });
+});
+
+describe("quietHtml", () => {
+  it("leaves no tag that could contact a server, however it is written", () => {
+    const page = '<LINK rel=preconnect href=//a.example>\n<link\n\trel="dns-prefetch" href=//b.example><link/rel=preconnect href=//c.example><Meta http-equiv=x-dns-prefetch-control content=on>'
+      + '<style><link rel=preconnect href=//d.example></style><iframe srcdoc="&lt;link rel=preconnect href=//e.example&gt;"></iframe><A href=//f.example>go</A><map><area href=//g.example></map>';
+    expect(quietHtml(page)).not.toMatch(/<(link|meta|iframe|area|a)[\s/>]/i);
+  });
+  it("leaves the rest of the page alone", () => {
+    const page = "<h1>Links</h1><p>A <b>link</b> to <linked> &lt;link&gt;</p><style>p{color:red}</style>";
+    expect(quietHtml(page)).toBe(page);
   });
 });

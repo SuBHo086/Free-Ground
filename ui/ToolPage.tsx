@@ -18,7 +18,8 @@ import { canBrowse, sourceOf } from "./allfiles";
 import { BackLink } from "./BackLink";
 import { useKeepFiles } from "./nav";
 import { addRecent } from "./recent";
-import { doneMessage } from "./resultMessage";
+import { doneMessage, doneNotice } from "./resultMessage";
+import { notifyIfAway } from "./notify";
 import { showError, showOk } from "./toast";
 import { createPortal } from "react-dom";
 import { dockLabel, setBarForced, useBarForced } from "./dockStore";
@@ -124,7 +125,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
       handle.current = runTool(tool.id, inputs, opts, setProgress);
       setResults(await handle.current.promise);
     } catch (e) {
-      if (!(e instanceof CancelledError)) { const m = e instanceof Error ? e.message : String(e); setError(m); showError(m); }
+      if (!(e instanceof CancelledError)) { const m = e instanceof Error ? e.message : String(e); setError(m); showError(m); notifyIfAway({ title: `${tool.name} didn't finish`, text: `${canBrowse ? "Tap" : "Click"} to see what went wrong` }); }
     } finally {
       handle.current = null;
       setRunning(false);
@@ -186,6 +187,7 @@ export function ToolPage({ tool }: { tool: ToolMeta }) {
     if (!results) return;
     addRecent(tool.id, files.map((f) => f.name)); // names only, once per finished job
     showOk(doneMessage(tool, inSize, results));
+    notifyIfAway(doneNotice(tool, inSize, results));
     const t = setTimeout(() => document.querySelector(".result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
     return () => clearTimeout(t);
   }, [results]); // eslint-disable-line react-hooks/exhaustive-deps

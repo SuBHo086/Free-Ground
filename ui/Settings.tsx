@@ -11,6 +11,7 @@ import { canReplaceInPlace } from "./save";
 import { followDevice, initialTheme, storedTheme, switchTheme, type Theme } from "./theme";
 import { desktop } from "./desktop";
 import { QuickMenuGuide } from "./QuickMenuGuide";
+import { canNotify, notifyAllowed, notifyOn, setNotify } from "./notify";
 
 type ThemeChoice = Theme | "device";
 
@@ -86,6 +87,7 @@ export function Settings() {
         </fieldset>
       )}
 
+      {canNotify && <JobNotices key={String(cleared)} />}
       {canBrowse && <PhoneFiles />}
       {canBrowse && <HomeLayoutPicker now={home} onPick={(l) => { setHome(l); saveHomeLayout(l); setCleared(false); }} />}
 
@@ -158,6 +160,30 @@ export function Settings() {
         <p aria-live="polite" className="saved">{cleared ? "Done. Everything is back to the start." : ""}</p>
       </fieldset>
     </main>
+  );
+}
+
+/** Phone and Windows apps: a notification when a job ends while another app is open. */
+function JobNotices() {
+  const [on, setOn] = useState(notifyOn);
+  const [blocked, setBlocked] = useState(false);
+  useEffect(() => { if (notifyOn()) void notifyAllowed(false).then((ok) => setBlocked(!ok)).catch(() => {}); }, []);
+  const change = async (want: boolean) => {
+    const ok = !want || (await notifyAllowed(true).catch(() => false));
+    setBlocked(!ok);
+    setNotify(want && ok);
+    setOn(want && ok);
+  };
+  return (
+    <fieldset>
+      <legend>Notifications</legend>
+      <label className="opt">
+        <input type="checkbox" checked={on} onChange={(e) => void change(e.target.checked)} />
+        Tell me when a job finishes
+      </label>
+      <p className="hint">Only when you're in another app. File names are never shown.</p>
+      <p aria-live="polite" className="hint">{!blocked ? "" : desktop ? "Notifications are off in Windows. Turn them on in Windows Settings, under System, then Notifications, and try again." : "Notifications are blocked for Free Ground. Allow them in your phone's settings, then try again."}</p>
+    </fieldset>
   );
 }
 

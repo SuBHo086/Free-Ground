@@ -66,6 +66,7 @@ Everyday file jobs are usually spread over several apps and websites, and many o
 ## Privacy
 
 - **No network access.** The built app carries a Content Security Policy with `connect-src 'none'`, and the Android app does not ask for the internet permission.
+- **Notifications are optional and local.** The Android and Windows apps can tell you when a job finishes. This is off until you turn it on in Settings, is made on your device, and never shows file names.
 - **Nothing is collected.** There is no server, analytics or tracking.
 - **Files stay in memory** until you save or share them. On Android, sharing needs a temporary private copy, which is cleared the next time the app starts or you save.
 - **Only small things are remembered,** on your device: your settings and the names of up to six recent jobs. You can turn the recent list off in Settings.

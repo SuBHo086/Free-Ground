@@ -12,7 +12,7 @@ import { canReplaceInPlace, saveFile } from "../save";
 import { EpubView, PptxView } from "./books";
 import { Markdown } from "./markdown";
 import { EDITABLE, KIND_LABEL, kindOf, VIEW_EXTS, type Kind } from "./kinds";
-import { decodeText, guessDelimiter, parseCsv } from "./text";
+import { decodeText, guessDelimiter, parseCsv, quietHtml } from "./text";
 import { jsonNode, Tree, xmlNode, type TreeNode } from "./tree";
 import { Icon } from "../icons";
 import { FileIcon } from "../FileIcon";
@@ -149,9 +149,9 @@ function Body({ kind, file, data, text }: { kind: Kind; file: File; data: Uint8A
     case "html":
       return (
         <>
-          <p className="notice" role="note">Shown safely: scripts are off and nothing is loaded from the internet, so outside pictures and styles will not appear, and the page may look plainer than usual.</p>
+          <p className="notice" role="note">Shown safely: scripts are off and nothing is loaded from the internet, so links do nothing, outside pictures and styles will not appear, and the page may look plainer than usual.</p>
           {toggle("page")}
-          {raw ? <Lines text={text} numbers /> : <iframe className="fv-frame" title={file.name} sandbox="" srcDoc={text} />}
+          {raw ? <Lines text={text} numbers /> : <iframe className="fv-frame" title={file.name} sandbox="" srcDoc={quietHtml(text)} />}
         </>
       );
     case "json":

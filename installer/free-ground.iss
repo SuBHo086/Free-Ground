@@ -1,6 +1,6 @@
 ; Builds Setup.exe for the Windows app. Build the app first: npx tauri build --no-bundle
 #define AppName "Free Ground"
-#define AppVersion "0.2.0"
+#define AppVersion "0.2.1"
 
 [Setup]
 AppId={{6B1F5A3E-4C0D-4B7E-9F55-3A7F0C2D8E11}
@@ -32,8 +32,9 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Source: "..\src-tauri\target\release\free-ground.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\free-ground.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\free-ground.exe"; Tasks: desktopicon
+; AppUserModelID must match APP_ID in src-tauri/src/lib.rs, or Windows shows no notifications.
+Name: "{group}\{#AppName}"; Filename: "{app}\free-ground.exe"; AppUserModelID: "com.freeground.app"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\free-ground.exe"; AppUserModelID: "com.freeground.app"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\free-ground.exe"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent

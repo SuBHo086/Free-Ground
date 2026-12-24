@@ -7,6 +7,8 @@ const KEEP = new Set(
   "p div section article h1 h2 h3 h4 h5 h6 ul ol li dl dt dd strong b em i u s sub sup small cite br hr table thead tbody tfoot tr th td blockquote pre code figure figcaption".split(" "),
 );
 const SAFE_LINK = /^(https?:|mailto:)/i;
+/** May this address be a real link? Never in the Windows app: it opens no websites, yet pressing a link would still contact them. */
+export const canOpen = (url: string) => SAFE_LINK.test(url) && !("__TAURI__" in globalThis);
 
 export interface SafeOptions {
   /** Which address a picture may use, or null to leave it out. Only addresses inside the file itself are ever allowed. */
@@ -28,7 +30,7 @@ export function draw(n: Node, key: string, o: SafeOptions): ReactNode {
   }
   if (tag === "a") {
     const href = el.getAttribute("href") ?? "";
-    return SAFE_LINK.test(href) ? <a key={key} href={href} target="_blank" rel="noopener noreferrer">{kids}</a> : <span key={key}>{kids}</span>;
+    return canOpen(href) ? <a key={key} href={href} target="_blank" rel="noopener noreferrer">{kids}</a> : <span key={key}>{kids}{SAFE_LINK.test(href) && ` (${href})`}</span>;
   }
   if (!KEEP.has(tag)) return <span key={key}>{kids}</span>;
   const Tag = tag as "p";
