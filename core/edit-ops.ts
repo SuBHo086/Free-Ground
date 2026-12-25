@@ -5,6 +5,7 @@
 // Page numbers start at 1.
 
 import { fontInfo } from "./font-list";
+import { SHAPES, type ShapeStyle } from "./shapes";
 
 /** A font id from core/fonts.ts ("helvetica", "inter", "lora", ...). */
 export type FontFamily = string;
@@ -18,24 +19,32 @@ export type HighlightMark = Box & { t: "highlight"; h: number; color: string };
  * ("base", from the top) in the closest font. "bg" is the paper colour used to clear it.
  */
 export type ReplaceMark = Box & { t: "replace"; h: number; base: number; text: string; original: string; size: number; color: string; bg: string; pic?: boolean; font: FontFamily; bold?: boolean; italic?: boolean };
-export type Mark = TextMark | CoverMark | HighlightMark | ReplaceMark;
+/** A shape or pen stroke. "fill" is "" when blank. "pts" (line, arrow, pen) are x, y pairs as parts of the box, 0 to 1. */
+export type ShapeMark = Box & ShapeStyle & { t: "shape"; h: number; pts?: number[] };
+export type Mark = TextMark | CoverMark | HighlightMark | ReplaceMark | ShapeMark;
 
 /** Space between lines of a text box, as a multiple of the font size. The editor preview uses the same number. */
 export const LINE_HEIGHT = 1.2;
 
 /** Check marks that arrive from the screen. Returns them typed, or says in plain words what is wrong. */
 export function validateMarks(raw: unknown, pageCount: number): Mark[] {
-  if (!Array.isArray(raw) || raw.length === 0) throw new Error("Nothing to change yet. Add a text box, a cover or a highlight first.");
+  if (!Array.isArray(raw) || raw.length === 0) throw new Error("Nothing to change yet. Add a text box, a shape, a cover or a highlight first.");
   if (raw.length > 2000) throw new Error("That is too many changes at once (the limit is 2,000).");
   const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
   for (const m of raw as Record<string, unknown>[]) {
     const bad = (what: string) => new Error(`A change could not be used (${what}). Please remove it and add it again.`);
     if (!m || typeof m !== "object") throw bad("not a change");
-    if (m.t !== "text" && m.t !== "cover" && m.t !== "highlight" && m.t !== "replace") throw bad("unknown kind");
+    if (m.t !== "text" && m.t !== "cover" && m.t !== "highlight" && m.t !== "replace" && m.t !== "shape") throw bad("unknown kind");
     if (!Number.isInteger(m.page) || (m.page as number) < 1 || (m.page as number) > pageCount) throw bad("page number");
-    if (!num(m.x, -20000, 20000) || !num(m.y, -20000, 20000) || !num(m.w, 0.1, 20000)) throw bad("position or width");
+    if (!num(m.x, -20000, 20000) || !num(m.y, -20000, 20000) || !num(m.w, m.t === "shape" ? 0 : 0.1, 20000)) throw bad("position or width");
     if (typeof m.color !== "string" || !/^#[0-9a-f]{6}$/i.test(m.color)) throw bad("colour");
-    if (m.t === "replace") {
+    if (m.t === "shape") {
+      if (!SHAPES.includes(m.shape as never)) throw bad("unknown shape");
+      if (!num(m.h, 0, 20000)) throw bad("height");
+      if (!num(m.line, 0.1, 100) || !num(m.opacity, 0.01, 1) || typeof m.dash !== "boolean") throw bad("line");
+      if (m.fill !== "" && (typeof m.fill !== "string" || !/^#[0-9a-f]{6}$/i.test(m.fill))) throw bad("colour");
+      if (m.pts !== undefined && (!Array.isArray(m.pts) || m.pts.length < 4 || m.pts.length % 2 || m.pts.length > 40000 || !m.pts.every((v) => num(v, 0, 1)))) throw bad("drawing");
+    } else if (m.t === "replace") {
       if (typeof m.text !== "string" || m.text.length > 5000 || typeof m.original !== "string") throw bad("text is too long");
       if (!num(m.size, 1, 300) || !num(m.h, 0.1, 20000) || !num(m.base, -20000, 20000)) throw bad("text size");
       if (typeof m.bg !== "string" || !/^#[0-9a-f]{6}$/i.test(m.bg)) throw bad("colour");

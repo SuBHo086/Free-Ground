@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { Icon } from "../../icons";
 import type { Word } from "../../../core/mupdf";
 import { matchFont } from "../../../core/match-font";
 import type { Editor } from "./useEditor";
@@ -57,6 +58,7 @@ export function WordLayer({ editor, page, geo }: { editor: Editor; page: number;
           role="button"
           tabIndex={0}
           aria-label={`Change "${w.text}"`}
+          onMouseDown={(e) => e.preventDefault()} // after a tap this comes last and would take the cursor out of the edit box
           onPointerDown={(e) => {
             e.stopPropagation();
             if (e.pointerType === "mouse") { drag.current = i; setHover([i, i]); (e.currentTarget as Element).releasePointerCapture?.(e.pointerId); }
@@ -87,8 +89,8 @@ export function WordLayer({ editor, page, geo }: { editor: Editor; page: number;
 function WordEditBox({ editor, words, geo }: { editor: Editor; words: Word[]; geo: Geo }) {
   const e = editor.wordEdit!;
   const mark = e.markId ? editor.marks.find((m) => m.id === e.markId) : undefined;
-  const area = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { area.current?.focus(); area.current?.select(); }, [e.markId, e.from]);
+  const area = useRef<HTMLInputElement>(null);
+  useEffect(() => { area.current?.focus({ preventScroll: true }); area.current?.select(); }, [e.markId, e.from]);
   const sel = mark?.t === "replace" ? null : words.slice(e.from, e.to + 1);
   const box = mark?.t === "replace" ? [mark.x, mark.y, mark.x + mark.w, mark.y + mark.h] : unionBox(sel!);
   const original = mark?.t === "replace" ? mark.original : joinWords(sel!);
@@ -96,14 +98,14 @@ function WordEditBox({ editor, words, geo }: { editor: Editor; words: Word[]; ge
   const canAfter = !mark && e.to < words.length - 1 && sameLine(words[e.to + 1]!, words[e.to]!);
   const grow = (from: number, to: number) => editor.setWordEdit({ ...e, from, to, text: joinWords(words.slice(from, to + 1)) });
 
-  const done = () => {
+  const done = (text = e.text) => {
     if (mark?.t === "replace") {
-      if (e.text !== mark.text) { const end = editor.beginGesture(); editor.update(mark.id, { text: e.text }); end(); }
-    } else if (sel && e.text !== original) {
+      if (text !== mark.text) { const end = editor.beginGesture(); editor.update(mark.id, { text }); end(); }
+    } else if (sel && text !== original) {
       const first = sel[0]!;
       const [x0, y0, x1, y1] = unionBox(sel);
       const id = editor.add({
-        t: "replace", page: e.page, x: x0, y: y0, w: x1 - x0, h: y1 - y0, base: first.base, text: e.text, original,
+        t: "replace", page: e.page, x: x0, y: y0, w: x1 - x0, h: y1 - y0, base: first.base, text, original,
         size: first.size, color: first.color, bg: first.bg, pic: sel.some((w) => w.pic), font: matchFont(first.font, first), bold: first.bold, italic: first.italic,
       });
       editor.select(id);
@@ -111,25 +113,49 @@ function WordEditBox({ editor, words, geo }: { editor: Editor; words: Word[]; ge
     editor.setWordEdit(null);
   };
 
-  const width = Math.min(340, geo.ptW * geo.scale - 8);
-  const left = Math.max(4, Math.min(box[0] * geo.scale, geo.ptW * geo.scale - width - 4));
+  // Under the words, or above them when there is no room below; always inside the part of the page that is on screen.
+  const me = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: 0, top: 0, width: 300 });
+  const [x0, y0, , y1] = box.map((v) => v * geo.scale) as [number, number, number, number];
+  useLayoutEffect(() => {
+    const view = me.current!.closest(".pv-scroll")!, v = view.getBoundingClientRect(), page = me.current!.offsetParent!.getBoundingClientRect();
+    const h = me.current!.offsetHeight, width = Math.min(300, view.clientWidth - 16);
+    const minX = v.left - page.left + 8, minY = v.top - page.top + 8, maxY = minY + view.clientHeight - 16 - h;
+    const top = y1 + 6 <= maxY ? y1 + 6 : y0 - 6 - h >= minY ? y0 - 6 - h : Math.max(minY, maxY);
+    setPos({ width, top, left: Math.max(minX, Math.min(x0, minX + view.clientWidth - 16 - width)) });
+  }, [e.markId, x0, y0, y1]);
+  useEffect(() => { // the phone keyboard has opened: bring the box and its words up above it
+    const view = me.current!.closest(".pv-scroll")!;
+    const seen = new ResizeObserver(() => {
+      const low = Math.max(me.current!.getBoundingClientRect().bottom, me.current!.offsetParent!.getBoundingClientRect().top + y1);
+      view.scrollTop += Math.max(0, low + 8 - view.getBoundingClientRect().top - view.clientHeight);
+    });
+    seen.observe(view);
+    return () => seen.disconnect();
+  }, [y1]);
+  const grab = useRef<[number, number] | null>(null); // moving the box by its title
   return (
-    <div className="ed-wedit" style={{ left, top: box[3] * geo.scale + 6, width }} role="dialog" aria-label="Change these words"
+    <div ref={me} className="ed-wedit" style={pos} role="dialog" aria-label="Change these words"
       onPointerDown={(ev) => ev.stopPropagation()} onPointerUp={(ev) => ev.stopPropagation()}>
-      <label className="ed-wlabel" htmlFor="ed-wtext">Change “{original.length > 40 ? original.slice(0, 40) + "…" : original}” to</label>
-      <textarea id="ed-wtext" ref={area} className="text ed-wtext" rows={2} value={e.text} spellCheck={false}
-        onChange={(ev) => editor.setWordEdit({ ...e, text: ev.target.value.replace(/\n/g, " ") })}
-        onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); done(); } if (ev.key === "Escape") editor.setWordEdit(null); }} />
-      {(canBefore || canAfter) && (
-        <div className="ed-wgrow">
-          <button className="btn ghost" disabled={!canBefore} onClick={() => grow(e.from - 1, e.to)}>‹ Add word before</button>
-          <button className="btn ghost" disabled={!canAfter} onClick={() => grow(e.from, e.to + 1)}>Add word after ›</button>
-        </div>
-      )}
-      <p className="muted ed-whint">Leave it empty to remove the words.</p>
-      <div className="ed-wbtns">
-        <button className="btn ghost" onClick={() => editor.setWordEdit(null)}>Cancel</button>
-        <button className="btn primary" onClick={done}>Done</button>
+      <div className="ed-wtop" title="Drag to move"
+        onPointerDown={(ev) => { if ((ev.target as Element).closest("button")) return; ev.preventDefault(); grab.current = [ev.clientX - pos.left, ev.clientY - pos.top]; ev.currentTarget.setPointerCapture(ev.pointerId); }}
+        onPointerMove={(ev) => { const g = grab.current; if (g) setPos((q) => ({ ...q, left: ev.clientX - g[0], top: ev.clientY - g[1] })); }}
+        onPointerUp={() => { grab.current = null; }} onPointerCancel={() => { grab.current = null; }}>
+        <label className="ed-wlabel" htmlFor="ed-wtext">Change “{original.length > 40 ? original.slice(0, 40) + "…" : original}”</label>
+        <button className="ed-wx" aria-label="Cancel" title="Cancel (Esc)" onClick={() => editor.setWordEdit(null)}><Icon name="close" size={16} /></button>
+      </div>
+      <div className="ed-wrow">
+        <input id="ed-wtext" ref={area} className="text ed-wtext" value={e.text} spellCheck={false} autoComplete="off" enterKeyHint="done"
+          onChange={(ev) => editor.setWordEdit({ ...e, text: ev.target.value })}
+          onKeyDown={(ev) => { ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); done(); } if (ev.key === "Escape") editor.setWordEdit(null); }} />
+        <button className="btn primary ed-wok" aria-label="Done" title="Done (Enter)" onClick={() => done()}><Icon name="check" size={20} /></button>
+      </div>
+      <div className="ed-wmore">
+        {(canBefore || canAfter) && <>
+          <button disabled={!canBefore} title="Also change the word before" onClick={() => grow(e.from - 1, e.to)}>‹ Word before</button>
+          <button disabled={!canAfter} title="Also change the word after" onClick={() => grow(e.from, e.to + 1)}>Word after ›</button>
+        </>}
+        <button className="ed-wdel" onClick={() => done("")}>Remove</button>
       </div>
     </div>
   );

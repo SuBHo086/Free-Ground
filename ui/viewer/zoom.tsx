@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "../icons";
 
 // Zoom for document views: the same -, %, + and "Fit" everywhere, plus two-finger pinch on touch screens.
@@ -24,29 +25,35 @@ interface GestureOpts {
 }
 
 /**
- * Touch zoom for a document view: two-finger pinch, double-tap to step in, triple-tap to step out.
+ * Zoom gestures for a document view: two-finger pinch, Ctrl + mouse wheel (or a touchpad pinch), double-tap to step in,
+ * triple-tap to step out. Returns a function that zooms and keeps a spot (the middle, if none is given) in place.
  * While the fingers move, the content is only scaled on screen (no re-layout, so the scroll position is not disturbed).
  * When they lift, the real zoom is set and the spot that was under the fingers is put back under them.
  */
 export function useGestureZoom(o: GestureOpts) {
   const opts = useRef(o);
   opts.current = o;
+  const zoomRef = useRef<((next: number, p: PinchMid) => void) | null>(null);
   const el = o.scroller;
   useEffect(() => {
     if (!el) return;
     const cur = () => opts.current;
     const lo = () => cur().min ?? MIN_ZOOM, hi = () => cur().max ?? MAX_ZOOM;
 
-    // Keep the point at screen spot "at" (inside content item idx, as a fraction of it) under that spot after a re-layout.
-    const keep = (idx: number, fx: number, fy: number, at: PinchMid) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        const item = cur().content()[idx];
-        if (!item) return;
+    // Set the zoom, and keep the point at screen spot "at" (inside content item idx, as a fraction of it) under that spot.
+    const setAnd = (next: number, a: { idx: number; fx: number; fy: number } | null, at: PinchMid) => {
+      if (Math.abs(next - cur().zoom) > 0.005) flushSync(() => cur().setZoom(next)); // the new size and place show in the same frame
+      if (!a) return;
+      const fix = () => {
+        const item = cur().content()[a.idx];
+        if (!item || live.length) return;
         const r = item.getBoundingClientRect();
-        el.scrollLeft += r.left + fx * r.width - at.x;
-        const dy = r.top + fy * r.height - at.y;
+        el.scrollLeft += r.left + a.fx * r.width - at.x;
+        const dy = r.top + a.fy * r.height - at.y;
         if (cur().windowY) window.scrollBy(0, dy); else el.scrollTop += dy;
-      }));
+      };
+      fix();
+      if (cur().windowY) requestAnimationFrame(() => requestAnimationFrame(fix)); // Word pages settle their height a moment later
     };
     const anchorAt = (p: PinchMid) => {
       const items = cur().content();
@@ -60,33 +67,66 @@ export function useGestureZoom(o: GestureOpts) {
       return r ? { idx: best, fx: (p.x - r.left) / (r.width || 1), fy: (p.y - r.top) / (r.height || 1) } : null;
     };
     const zoomTo = (next: number, p: PinchMid) => {
-      const a = anchorAt(p);
-      cur().setZoom(next);
-      if (a) keep(a.idx, a.fx, a.fy, p);
+      setAnd(next, anchorAt(p), p);
     };
+    zoomRef.current = zoomTo;
 
-    // ---- pinch
+    // ---- pinch: grab, stretch (screen only), let go (the real zoom)
     let d0 = 0, z0 = 1, m0: PinchMid = { x: 0, y: 0 }, mid = m0, ratio = 1, live: { el: HTMLElement; ox: number; oy: number; k: number }[] = [];
     const dist = (t: TouchList) => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY);
     const midOf = (t: TouchList) => ({ x: (t[0]!.clientX + t[1]!.clientX) / 2, y: (t[0]!.clientY + t[1]!.clientY) / 2 });
+    const grab = (p: PinchMid) => {
+      z0 = cur().zoom; m0 = mid = p; ratio = 1;
+      const vh = window.innerHeight;
+      live = cur().content().flatMap((it) => {
+        const r = it.getBoundingClientRect();
+        // k: how much an already-zoomed parent shrinks it; transforms work in its own (unshrunk) pixels
+        const k = r.width / (it.offsetWidth || r.width) || 1;
+        return r.bottom < -vh || r.top > 2 * vh ? [] : [{ el: it, ox: (m0.x - r.left) / k, oy: (m0.y - r.top) / k, k }];
+      });
+    };
+    const stretch = (to: number, p: PinchMid) => {
+      ratio = Math.min(hi() / z0, Math.max(lo() / z0, to));
+      mid = p;
+      const tx = mid.x - m0.x, ty = mid.y - m0.y;
+      for (const l of live) {
+        l.el.style.transformOrigin = `${l.ox}px ${l.oy}px`;
+        l.el.style.transform = `translate(${tx / l.k}px, ${ty / l.k}px) scale(${ratio})`;
+      }
+    };
+    const letGo = () => {
+      const a = anchorAt(mid); // where the finger spot is in the scaled picture, before we drop the scaling
+      for (const l of live) { l.el.style.transform = ""; l.el.style.transformOrigin = ""; }
+      live = [];
+      setAnd(clampZoom(z0 * ratio), a, mid);
+    };
+    // ---- Ctrl + wheel: many small steps, one real zoom when the wheel rests
+    let wheelTimer = 0;
+    const endWheel = () => { if (!wheelTimer) return; clearTimeout(wheelTimer); wheelTimer = 0; letGo(); };
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return endWheel();
+      e.preventDefault(); // our zoom, not the whole page's
+      if (d0) return;
+      const p = { x: e.clientX, y: e.clientY };
+      if (wheelTimer && Math.hypot(p.x - mid.x, p.y - mid.y) > 4) endWheel(); // the mouse moved on: zoom around the new spot
+      if (!wheelTimer) grab(p);
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      stretch(ratio * Math.exp(-Math.max(-100, Math.min(100, dy)) * (Math.abs(dy) < 40 ? 0.01 : 0.0022)), mid); // small steps come from a touchpad
+      clearTimeout(wheelTimer);
+      wheelTimer = window.setTimeout(endWheel, 160);
+    };
     // ---- taps
     let tapStart: { x: number; y: number; t: number } | null = null, taps = 0, last: PinchMid = { x: 0, y: 0 }, timer = 0;
 
     const down = (e: TouchEvent) => {
       if (e.touches.length === 2) {
         tapStart = null; taps = 0; clearTimeout(timer);
-        d0 = dist(e.touches); z0 = cur().zoom; m0 = mid = midOf(e.touches); ratio = 1;
-        const vh = window.innerHeight;
-        live = cur().content().flatMap((it) => {
-          const r = it.getBoundingClientRect();
-          // k: how much an already-zoomed parent shrinks it; transforms work in its own (unshrunk) pixels
-          const k = r.width / (it.offsetWidth || r.width) || 1;
-          return r.bottom < -vh || r.top > 2 * vh ? [] : [{ el: it, ox: (m0.x - r.left) / k, oy: (m0.y - r.top) / k, k }];
-        });
+        d0 = dist(e.touches);
+        grab(midOf(e.touches));
       } else if (e.touches.length === 1) {
         const t = e.touches[0]!;
         const tgt = e.target as Element | null;
-        tapStart = tgt?.closest("button, a, input, select, textarea, [contenteditable=true]") ? null : { x: t.clientX, y: t.clientY, t: Date.now() };
+        tapStart = tgt?.closest("button, a, input, select, textarea, [contenteditable=true], .ed-mark, [data-draw]") ? null : { x: t.clientX, y: t.clientY, t: Date.now() };
       } else tapStart = null;
     };
     const move = (e: TouchEvent) => {
@@ -96,23 +136,12 @@ export function useGestureZoom(o: GestureOpts) {
       }
       if (e.touches.length !== 2 || !d0) return;
       e.preventDefault(); // our zoom, not the whole page's
-      ratio = Math.min(hi() / z0, Math.max(lo() / z0, dist(e.touches) / d0));
-      mid = midOf(e.touches);
-      const tx = mid.x - m0.x, ty = mid.y - m0.y;
-      for (const l of live) {
-        l.el.style.transformOrigin = `${l.ox}px ${l.oy}px`;
-        l.el.style.transform = `translate(${tx / l.k}px, ${ty / l.k}px) scale(${ratio})`;
-      }
+      stretch(dist(e.touches) / d0, midOf(e.touches));
     };
     const up = (e: TouchEvent) => {
       if (d0 && e.touches.length < 2) {
-        // where the finger spot is in the scaled picture, before we drop the scaling
-        const a = anchorAt(mid);
-        for (const l of live) { l.el.style.transform = ""; l.el.style.transformOrigin = ""; }
-        live = [];
         d0 = 0;
-        const next = clampZoom(z0 * ratio);
-        if (Math.abs(next - z0) > 0.005) { cur().setZoom(next); if (a) keep(a.idx, a.fx, a.fy, mid); }
+        letGo();
         return;
       }
       if (!tapStart || e.touches.length) return;
@@ -136,18 +165,27 @@ export function useGestureZoom(o: GestureOpts) {
         if (Math.abs(next - zoom) > 0.005) zoomTo(next, last);
       }, 280);
     };
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("pointerdown", endWheel, true);
     el.addEventListener("touchstart", down, { passive: true });
     el.addEventListener("touchmove", move, { passive: false });
     el.addEventListener("touchend", up, { passive: false });
     el.addEventListener("touchcancel", up, { passive: false });
     return () => {
       clearTimeout(timer);
+      clearTimeout(wheelTimer);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("pointerdown", endWheel, true);
       el.removeEventListener("touchstart", down);
       el.removeEventListener("touchmove", move);
       el.removeEventListener("touchend", up);
       el.removeEventListener("touchcancel", up);
     };
   }, [el]);
+  return useCallback((next: number, at?: PinchMid) => {
+    const r = opts.current.scroller?.getBoundingClientRect();
+    if (r) zoomRef.current?.(next, at ?? { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  }, []);
 }
 
 /** -, the zoom level, + and Fit. Each + or - is one step of 25% of the current size. */

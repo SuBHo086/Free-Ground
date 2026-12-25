@@ -1,6 +1,7 @@
 import { degrees, PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { validateMarks, wrapText, type Mark } from "../edit-ops";
+import { SHAPES } from "../shapes";
 import { loadMupdf, pageWords } from "../mupdf";
 import { run } from "./edit-pdf";
 
@@ -101,6 +102,30 @@ describe("edit-pdf", () => {
     const words = read((await call(src, [rep]))[0]!.data).map((x) => x.text);
     expect(words).not.toContain("Sample");
     expect(words).toEqual(expect.arrayContaining(["Dear", "Delhi", "Team"]));
+  });
+  it("draws every shape at its place, on straight and turned pages", async () => {
+    const mupdf = await loadMupdf();
+    const box = { t: "shape" as const, color: "#ff0000", line: 4, dash: false, fill: "", opacity: 1 };
+    // Where the red pixels are, as seen on the page.
+    const red = async (m: Mark) => {
+      const doc = mupdf.Document.openDocument((await call(await samplePdf(), [m]))[0]!.data, "application/pdf");
+      const page = doc.loadPage(m.page - 1), pix = page.toPixmap(mupdf.Matrix.identity, mupdf.ColorSpace.DeviceRGB, false, true);
+      try {
+        const px = pix.getPixels(), w = pix.getWidth(), s = pix.getStride(), r = [1e9, 1e9, -1, -1];
+        for (let i = 0; i < px.length; i += 3) if (px[i]! > 200 && px[i + 1]! < 60) { const x = ((i % s) / 3) | 0, y = (i / s) | 0; r[0] = Math.min(r[0]!, x); r[1] = Math.min(r[1]!, y); r[2] = Math.max(r[2]!, x); r[3] = Math.max(r[3]!, y); }
+        return { r, w };
+      } finally { pix.destroy(); page.destroy(); doc.destroy(); }
+    };
+    for (const page of [1, 2]) for (const shape of SHAPES) {
+      const { r } = await red({ ...box, page, shape, x: 100, y: 60, w: 80, h: 40, ...(shape === "pen" ? { pts: [0, 0, 0.5, 0.5, 1, 1] } : {}) });
+      const inside = r[0]! >= 90 && r[1]! >= 48 && r[2]! <= 190 && r[3]! <= 112 && r[2]! - r[0]! > 70 && r[3]! - r[1]! > 30;
+      expect([shape, page, inside, r]).toEqual([shape, page, true, r]);
+    }
+  });
+  it("refuses a broken shape", async () => {
+    const ok: Mark = { t: "shape", shape: "rect", page: 1, x: 1, y: 1, w: 20, h: 0, color: "#000000", line: 2, dash: false, fill: "", opacity: 1 };
+    expect(validateMarks([ok], 1)).toHaveLength(1);
+    for (const bad of [{ shape: "blob" }, { line: 0 }, { opacity: 2 }, { fill: "red" }, { pts: [0, 5, 1, 1] }, { pts: [0, 0, 1] }]) expect(() => validateMarks([{ ...ok, ...bad }], 1)).toThrow(/could not be used/);
   });
   it("refuses letters the built-in fonts cannot draw, with a plain message", async () => {
     const hindi: Mark = { t: "text", page: 1, x: 10, y: 10, w: 100, text: "नमस्ते", size: 12, color: "#000000", font: "helvetica" };

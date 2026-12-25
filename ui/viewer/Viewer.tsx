@@ -11,8 +11,8 @@ import { useGestureZoom } from "./zoom";
 import { VIEW_EXTS } from "./kinds";
 import { EARLY_NOTICE } from "../Home";
 import { extOf, toolIcon, toolsFor } from "../looks";
-import { PageCanvas } from "./PageCanvas";
-import { EditPage } from "./editor/EditPage";
+import { PageCanvas, type PageGeo } from "./PageCanvas";
+import { EditorContext, EditPage } from "./editor/EditPage";
 import { EditPanel } from "./editor/EditPanel";
 import { EditToolbar } from "./editor/EditToolbar";
 import { useEditor } from "./editor/useEditor";
@@ -50,7 +50,8 @@ const LockIcon = () => (
   </svg>
 );
 
-const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6];
+const drawEditor = (page: number, geo: PageGeo) => <EditPage page={page} geo={geo} />;
 const THUMB_W = 104;
 
 /** Design concept 05 "Reading Room": pages in the middle, page list on the left, tools for this file on the right. */
@@ -113,6 +114,13 @@ export default function Viewer() {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     }
   };
+  // Editing hides the app's top bar on phones, the same way.
+  useEffect(() => {
+    if (!editor.active) return;
+    document.documentElement.dataset.editing = "1";
+    return () => { delete document.documentElement.dataset.editing; };
+  }, [editor.active]);
+  useEffect(() => setSheet(null), [editor.tool, editor.active]); // the settings sheet belongs to the tool it was opened for
   const tick = useRef(0);
 
   const load = useCallback(async (f: File, password?: string) => {
@@ -172,11 +180,11 @@ export default function Viewer() {
   };
 
   // Pinch, double-tap and triple-tap zoom (shared with the Word and Excel views).
-  useGestureZoom({ scroller, content: () => (scroller ? [...scroller.querySelectorAll<HTMLElement>(":scope > .pv-page")] : []), zoom, setZoom, home: 1, min: ZOOMS[0], max: ZOOMS[ZOOMS.length - 1] });
+  const zoomTo = useGestureZoom({ scroller, content: () => (scroller ? [...scroller.querySelectorAll<HTMLElement>(":scope > .pv-page")] : []), zoom, setZoom, home: 1, min: ZOOMS[0], max: ZOOMS[ZOOMS.length - 1] });
 
   const step = (dir: 1 | -1) => {
-    const i = ZOOMS.findIndex((z) => z >= zoom - 0.001);
-    setZoom(ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, (i < 0 ? 2 : i) + dir))]!);
+    const next = dir > 0 ? ZOOMS.find((z) => z > zoom + 0.001) : ZOOMS.findLast((z) => z < zoom - 0.001);
+    if (next) zoomTo(next);
   };
 
   const close = () => {
@@ -357,7 +365,7 @@ export default function Viewer() {
   );
 
   return (
-    <div className={`pv${reading ? " pv-reading" : ""}`}>
+    <div className={`pv${reading ? " pv-reading" : ""}${editor.active ? " pv-editing" : ""}`}>
       {reading && (
         <div className="pv-float">
           <span className="pv-pill" aria-live="polite">{current} / {n}</span>
@@ -373,11 +381,11 @@ export default function Viewer() {
         <button className={"icon" + (searchOpen ? " on" : "")} onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))} aria-label="Find text in this PDF (Ctrl+F)" aria-pressed={searchOpen} title="Find text (Ctrl+F)"><SearchIcon /></button>
         <span className="pv-zoom">
           <button className="icon" onClick={() => step(-1)} aria-label="Zoom out" disabled={zoom <= ZOOMS[0]!}><Icon name="minus" size={18} /></button>
-          <button className="btn ghost pv-pct" onClick={() => setZoom(1)} title="Fit to width">{Math.round(zoom * 100)}%</button>
+          <button className="btn ghost pv-pct" onClick={() => zoomTo(1)} title="Fit to width">{Math.round(zoom * 100)}%</button>
           <button className="icon" onClick={() => step(1)} aria-label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]!}><Icon name="plus" size={18} /></button>
         </span>
         <span className="pv-count" aria-live="polite">Page {current} of {n}</span>
-        <button className={"btn pv-editbtn" + (editor.active ? " on" : "")} aria-pressed={editor.active} onClick={() => (editor.active ? editor.exit() : editor.setActive(true))} title="Add text, cover things, highlight">
+        <button className={"btn pv-editbtn" + (editor.active ? " on" : "")} aria-pressed={editor.active} onClick={() => (editor.active ? editor.exit() : editor.setActive(true))} title="Add text and shapes, cover things, highlight">
           <Icon name="pencil" size={16} /> <span>Edit</span>
         </button>
         {source && <button className="btn pv-delbtn" onClick={() => deleter.request([{ path: source, name: file.name, size: file.size }])} disabled={deleter.busy} aria-label="Delete this file"><Icon name="trash" size={16} /> <span>Delete</span></button>}
@@ -387,7 +395,7 @@ export default function Viewer() {
       </div>
 
       {deleter.ui}
-      {editor.active && <EditToolbar editor={editor} onDone={() => void editor.exit()} />}
+      {editor.active && <EditToolbar editor={editor} onDone={() => void editor.exit()} onStyle={() => setSheet(sheet === "tools" ? null : "tools")} />}
 
       {searchOpen && (
         <div className="pv-search" role="search">
@@ -415,11 +423,15 @@ export default function Viewer() {
           ))}
         </aside>
 
-        <div className="pv-scroll" ref={setScroller} onScroll={onScroll} tabIndex={0} aria-label="Document pages">
+        <EditorContext value={editor}>
+        {/* A second finger means zoom: whatever the first one was drawing or moving is put back. */}
+        <div className="pv-scroll" ref={setScroller} onScroll={onScroll} tabIndex={0} aria-label="Document pages"
+          onPointerDownCapture={(e) => { if (sheet) setSheet(null); if (!e.isPrimary) { editor.gesture.current?.(); e.stopPropagation(); } }}>
           {fitW > 0 && pageList.map((p) => (
-            <PageCanvas key={p} doc={pdfDoc} pageNo={p} width={width} aspect={aspect} density={density} root={scroller} label={`Page ${p}`} hits={hitsByPage.get(p)} overlay={editor.active ? (g) => <EditPage editor={editor} page={p} geo={g} /> : undefined} />
+            <PageCanvas key={p} doc={pdfDoc} pageNo={p} width={width} aspect={aspect} density={density} root={scroller} label={`Page ${p}`} hits={hitsByPage.get(p)} overlay={editor.active ? drawEditor : undefined} />
           ))}
         </div>
+        </EditorContext>
 
         <aside className={`pv-tools${sheet === "tools" ? " open" : ""}`} aria-label="Tools for this file">{editor.active ? <EditPanel editor={editor} /> : toolsPanel}</aside>
       </div>

@@ -32,7 +32,7 @@ Everyday file jobs are usually spread over several apps and websites, and many o
 **PDF**
 - Merge, split, extract, delete, rotate and reverse pages
 - Compress one file or many, with a preview of the real size before saving
-- Edit words, add text, highlight and cover areas
+- Edit words, add text, highlight, cover areas, and draw shapes or freehand
 - Add page numbers, watermarks and blank pages; change page size; print 2 or 4 pages per sheet
 - Convert PDF to pictures or text, and pictures to PDF
 - Remove metadata

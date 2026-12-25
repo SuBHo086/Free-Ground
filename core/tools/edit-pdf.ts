@@ -1,11 +1,12 @@
-import { BlendMode, degrees, PDFFont, rgb, StandardFonts } from "@cantoo/pdf-lib";
+import { BlendMode, degrees, LineCapStyle, LineJoinStyle, PDFFont, popGraphicsState, pushGraphicsState, rgb, setLineJoin, StandardFonts } from "@cantoo/pdf-lib";
 import { LINE_HEIGHT, validateMarks, wrapText, type ReplaceMark, type TextMark } from "../edit-ops";
+import { canFill, dashOf, shapePath } from "../shapes";
 import { fontFile, fontInfo, styleFor } from "../font-list";
 import { woffToSfnt } from "../woff";
 import type { ToolRun } from "../types";
 import { checkLatin, loadPdf, pdfName, visualFrame } from "../pdfutil";
 
-// Draws the editor's marks (text boxes, cover patches, highlights) ON TOP of the pages and saves a new PDF.
+// Draws the editor's marks (text boxes, shapes, cover patches, highlights) ON TOP of the pages and saves a new PDF.
 // A cover hides what is under it from view only. Changed words ("replace") are different: MuPDF first takes the old
 // words out of the file for good, then the new words are drawn in their place.
 
@@ -94,6 +95,14 @@ export const run: ToolRun = async (files, options, ctx) => {
         const p = f.at(m.x, f.height - baselineFromTop);
         page.drawText(line, { x: p.x, y: p.y, size: m.size, font, color, rotate: turn });
       });
+    } else if (m.t === "shape") {
+      const { d, head } = shapePath(m);
+      const at = f.at(m.x, f.height - m.y); // the box's top-left corner; the library draws downwards from there, like SVG
+      const pen = { x: at.x, y: at.y, rotate: turn, borderColor: colorOf(m.color), borderWidth: m.line, borderOpacity: m.opacity, borderLineCap: LineCapStyle.Round };
+      page.pushOperators(pushGraphicsState(), setLineJoin(LineJoinStyle.Round));
+      page.drawSvgPath(d, { ...pen, ...(m.dash ? { borderDashArray: dashOf(m.line) } : {}), ...(m.fill && canFill(m.shape) ? { color: colorOf(m.fill), opacity: m.opacity } : {}) });
+      if (head) page.drawSvgPath(head, pen);
+      page.pushOperators(popGraphicsState());
     } else {
       // The patch's bottom-left corner as seen on the page, then turned with the page.
       const p = f.at(m.x, f.height - (m.y + m.h));

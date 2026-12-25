@@ -1,6 +1,6 @@
 ; Builds Setup.exe for the Windows app. Build the app first: npx tauri build --no-bundle
 #define AppName "Free Ground"
-#define AppVersion "0.2.1"
+#define AppVersion "0.3.0"
 
 [Setup]
 AppId={{6B1F5A3E-4C0D-4B7E-9F55-3A7F0C2D8E11}
