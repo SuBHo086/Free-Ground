@@ -1,6 +1,7 @@
 import { BlendMode, degrees, LineCapStyle, LineJoinStyle, PDFFont, popGraphicsState, pushGraphicsState, rgb, setLineJoin, StandardFonts } from "@cantoo/pdf-lib";
-import { LINE_HEIGHT, validateMarks, wrapText, type ReplaceMark, type TextMark } from "../edit-ops";
+import { LINE_HEIGHT, startOf, validateMarks, wrapText, type ReplaceMark, type TextMark } from "../edit-ops";
 import { canFill, dashOf, shapePath } from "../shapes";
+import { settleBoxes } from "../form";
 import { fontFile, fontInfo, styleFor } from "../font-list";
 import { woffToSfnt } from "../woff";
 import type { ToolRun } from "../types";
@@ -64,6 +65,15 @@ export const run: ToolRun = async (files, options, ctx) => {
     return f;
   };
 
+  // How far down each mark reaches; a text box grows with its lines.
+  const under = [];
+  for (const m of marks) {
+    const h = m.t === "text" ? wrapText(m.text, m.w, ((f) => (s: string) => f.widthOfTextAtSize(s, m.size))((await fontFor(m)).font)).length * m.size * LINE_HEIGHT : m.h;
+    const page = pages[m.page - 1]!, f = visualFrame(page), a = f.at(m.x, f.height - m.y), b = f.at(m.x + m.w, f.height - m.y - h);
+    under.push({ page, box: [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)] as const });
+  }
+  const settled = await settleBoxes(doc, under);
+
   let anyText = false;
   for (const [i, m] of marks.entries()) {
     const page = pages[m.page - 1]!;
@@ -79,8 +89,8 @@ export const run: ToolRun = async (files, options, ctx) => {
         anyText = true;
         const { font } = await fontFor(m);
         checkLatin(font, m.text, "A changed word");
-        const q = f.at(m.x, f.height - m.base);
-        page.drawText(m.text, { x: q.x, y: q.y, size: m.size, font, color: colorOf(m.color), rotate: turn });
+        const s = startOf(m), q = f.at(s.x, f.height - s.y);
+        page.drawText(m.text, { x: q.x, y: q.y, size: m.size, font, color: colorOf(m.color), rotate: degrees(f.rotate - (m.turn ?? 0)) });
       }
     } else if (m.t === "text") {
       if (!m.text.trim()) continue; // an empty box draws nothing
@@ -115,8 +125,11 @@ export const run: ToolRun = async (files, options, ctx) => {
   }
   return [{
     name: pdfName(input.name),
-    data: await doc.save(),
+    data: await doc.save({ updateFieldAppearances: false }), // a form's own look is never redrawn
     mime: "application/pdf",
-    note: anyText ? "New text uses the closest font in the app, which may look a little different from the original." : undefined,
+    note: [
+      anyText && "New text uses the closest font in the app, which may look a little different from the original.",
+      settled && "The form boxes you drew on are now part of the page, so they can no longer be filled in.",
+    ].filter(Boolean).join(" ") || undefined,
   }];
 };

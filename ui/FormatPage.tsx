@@ -1,8 +1,9 @@
 import { splitByStatus } from "../core/registry";
+import type { ToolMeta } from "../core/types";
 import { BackLink } from "./BackLink";
 import { FormatArt } from "./FormatCard";
 import { pickToHome } from "./pickFiles";
-import { formatById, READER, readerOpens, toolsForFormat } from "./shelf";
+import { formatById, readerFor, readerOpens, toolsForFormat } from "./shelf";
 import { EARLY_NOTICE } from "./Home";
 import { ToolCard } from "./ToolCard";
 import { Icon } from "./icons";
@@ -11,9 +12,9 @@ import { Icon } from "./icons";
 export function FormatPage({ id }: { id: string }) {
   const f = formatById(id);
   if (!f) return <main><BackLink /><p className="empty">That shelf does not exist.</p></main>;
-  const { stable, early } = splitByStatus(toolsForFormat(f));
-  const reader = readerOpens(f);
-  const n = stable.length + early.length + (reader ? 1 : 0);
+  const { stable, early } = splitByStatus([...(readerOpens(f) ? [readerFor(f)] : []), ...toolsForFormat(f)]);
+  const n = stable.length + early.length;
+  const card = (t: ToolMeta) => <ToolCard key={t.id} tool={t} href={t.id === "reader" ? (f.id === "pdf" ? "#/view" : "#/open") : undefined} />;
   return (
     <main>
       <BackLink fallback="#/" />
@@ -28,14 +29,13 @@ export function FormatPage({ id }: { id: string }) {
           <input className="vh" type="file" accept={f.exts.join(",")} multiple onChange={(e) => { pickToHome([...(e.target.files ?? [])]); e.target.value = ""; }} />
         </label>
       </section>
-      {stable.length > 0 && <div className="grid fp-grid">{stable.map((t) => <ToolCard key={t.id} tool={t} />)}</div>}
-      {(early.length > 0 || reader) && (
+      {stable.length > 0 && <div className="grid fp-grid">{stable.map(card)}</div>}
+      {early.length > 0 && (
         <section aria-label="Early access tools">
           <h2>Early Access</h2>
           <p className="notice">{EARLY_NOTICE}</p>
           <div className="grid fp-grid">
-            {reader && <ToolCard tool={READER} href={f.id === "pdf" ? "#/view" : "#/open"} />}
-            {early.map((t) => <ToolCard key={t.id} tool={t} />)}
+            {early.map(card)}
           </div>
         </section>
       )}

@@ -11,13 +11,13 @@ import { loadNaming } from "../prefs";
 import { canReplaceInPlace, saveFile } from "../save";
 import { EpubView, PptxView } from "./books";
 import { Markdown } from "./markdown";
-import { EDITABLE, KIND_LABEL, kindOf, VIEW_EXTS, type Kind } from "./kinds";
-import { decodeText, guessDelimiter, parseCsv, quietHtml } from "./text";
+import { BETA_KINDS, EDITABLE, KIND_LABEL, kindOf, VIEW_EXTS, type Kind } from "./kinds";
+import { decodeText, encodeText, guessDelimiter, parseCsv, quietHtml } from "./text";
 import { jsonNode, Tree, xmlNode, type TreeNode } from "./tree";
 import { Icon } from "../icons";
 import { FileIcon } from "../FileIcon";
 import { canBrowse, sourceOf } from "../allfiles";
-import { canGoBack, goBack, keepFiles, okToLeave, replaceHash, useKeepFiles, useLeaveGuard } from "../nav";
+import { canGoBack, goBack, keepFiles, okToLeave, replaceHash, useBackCloses, useKeepFiles, useLeaveGuard } from "../nav";
 import { BackLink } from "../BackLink";
 import { useDeleter } from "../useDeleter";
 
@@ -217,16 +217,18 @@ export default function FileView() {
   const savedDraft = useRef(""); // the text as last saved
   // Word and Excel files look after their own changes (office.tsx); this is for plain text.
   const TextGuard = editing ? <LeaveGuard isDirty={() => draft !== savedDraft.current} /> : null;
+  const doneEditing = () => { if (okToLeave()) setEditing(false); };
+  useBackCloses(editing, doneEditing);
   const close = () => { if (cameFrom.current && canGoBack()) return goBack(); if (!okToLeave()) return; setFile(null); setData(null); setError(""); setEditing(false); };
 
   const save = async () => {
-    if (!file) return;
+    if (!file || !data) return;
     setMsg("");
     try {
       const prefs = loadNaming();
       const replace = prefs.mode === "replace" && canReplaceInPlace();
       const name = outputName(file.name, file.name, replace ? prefs : { ...prefs, mode: prefs.mode === "replace" ? "suffix" : prefs.mode });
-      const how = await saveFile(name, new TextEncoder().encode(draft), MIME[kind] ?? "text/plain", replace);
+      const how = await saveFile(name, encodeText(draft, data), MIME[kind] ?? "text/plain", replace);
       if (how !== "cancelled") savedDraft.current = draft;
       setMsg(how === "cancelled" ? "Not saved." : how === "picked" ? `Saved as ${name}.` : `Saved as a new file named ${name} (check your Downloads folder).`);
     } catch (e) {
@@ -240,7 +242,6 @@ export default function FileView() {
         <BackLink />
         <div className="tool-head"><span className="ticon" aria-hidden="true"><Icon name="read" /></span><h1>Open & read a file</h1></div>
         <p className="lead">PDF, text, Markdown, tables (CSV), JSON, XML, web pages, code, pictures, audio, video and ZIP. The file stays on this device.</p>
-        <p className="notice" role="note"><span className="tag tag-beta">beta</span> {EARLY_NOTICE}</p>
         <DropZone accept={VIEW_EXTS} multiple={false} onFiles={(f) => f[0] && setFile(f[0])} />
         {error && <p className="error" role="alert">{error}</p>}
       </main>
@@ -258,11 +259,12 @@ export default function FileView() {
         <FileIcon name={file.name} size={34} />
         <h1 className="fv-name">{file.name}</h1>
         <span className="tag">{KIND_LABEL[kind]}</span>
+        {BETA_KINDS.includes(kind) && <span className="tag tag-beta" title={EARLY_NOTICE}>beta<span className="sr-only">: {EARLY_NOTICE}</span></span>}
         <span className="muted">{formatSize(file.size)}</span>
         {source && <button className="btn fv-del" onClick={() => deleter.request([{ path: source, name: file.name, size: file.size }])} disabled={deleter.busy}><Icon name="trash" size={16} /> Delete</button>}
         {editable && !editing && <button className="btn" onClick={() => { setDraft(text); savedDraft.current = text; setEditing(true); setMsg(""); }}>Edit</button>}
         {editing && <button className="btn primary" onClick={save}>Save</button>}
-        {editing && <button className="btn" onClick={() => { if (okToLeave()) setEditing(false); }}>Done editing</button>}
+        {editing && <button className="btn" onClick={doneEditing}>Done editing</button>}
         {editing && kind === "json" && !jsonDraftError && <button className="btn" onClick={() => setDraft(JSON.stringify(JSON.parse(draft), null, 2))}>Tidy</button>}
       </div>
       {msg && <p aria-live="polite" className="saved">{msg}</p>}

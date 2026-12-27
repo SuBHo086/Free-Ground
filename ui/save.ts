@@ -89,6 +89,9 @@ async function shareCopies(files: { name: string; data: Uint8Array }[]): Promise
 export async function saveFiles(files: { name: string; data: Uint8Array; mime: string }[], viaPicker: boolean): Promise<"picked" | "downloaded" | "cancelled"> {
   if (Capacitor.isNativePlatform()) return saveOnPhone(files);
   let how: "picked" | "downloaded" | "cancelled" = "downloaded";
-  for (const f of files) if ((how = await saveFile(f.name, f.data, f.mime, viaPicker)) === "cancelled") break;
+  for (const [i, f] of files.entries()) {
+    if (i && how === "downloaded") await new Promise((r) => setTimeout(r, 250)); // Chrome silently drops downloads that start too fast (only 10 of 30 arrived)
+    if ((how = await saveFile(f.name, f.data, f.mime, viaPicker)) === "cancelled") break;
+  }
   return how;
 }

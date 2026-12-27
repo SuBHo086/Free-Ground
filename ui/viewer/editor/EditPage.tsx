@@ -1,5 +1,5 @@
 import { createContext, use, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { LINE_HEIGHT, type ShapeMark } from "../../../core/edit-ops";
+import { LINE_HEIGHT, startOf, type ShapeMark } from "../../../core/edit-ops";
 import { boxOf, isLine, penPath, thin } from "../../../core/shapes";
 import { fontInfo, styleFor } from "../../../core/font-list";
 import { cssFamily, useFaces } from "./fontface";
@@ -133,7 +133,7 @@ function MarkView({ m, editor, geo }: { m: EMark; editor: Editor; geo: Geo }) {
       {m.t === "replace" && (
         // SVG text sits on its baseline, exactly like the saved PDF draws it.
         <svg className="ed-rep" aria-hidden="true">
-          <text x={0} y={(m.base - m.y) * scale} fill={m.color} style={{ fontFamily: cssFamily(m.font), fontSize: m.size * scale, fontWeight: m.bold ? 700 : 400, fontStyle: m.italic ? "italic" : "normal", fontSynthesis: "none" }}>{m.text}</text>
+          <text transform={`translate(${(startOf(m).x - m.x) * scale} ${(startOf(m).y - m.y) * scale}) rotate(${m.turn ?? 0})`} fill={m.color} style={{ fontFamily: cssFamily(m.font), fontSize: m.size * scale, fontWeight: m.bold ? 700 : 400, fontStyle: m.italic ? "italic" : "normal", fontSynthesis: "none" }}>{m.text}</text>
         </svg>
       )}
       {selected && interactive && ends && ([0, 2] as const).map((i) => (

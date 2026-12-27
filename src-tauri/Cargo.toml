@@ -1,6 +1,6 @@
 [package]
 name = "free-ground"
-version = "0.3.0"
+version = "0.3.1"
 description = "Free offline document toolbox"
 authors = ["SuBHo"]
 license = ""

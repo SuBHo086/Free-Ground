@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { decodeText, guessDelimiter, parseCsv, quietHtml } from "./text";
+import { decodeText, encodeText, guessDelimiter, parseCsv, quietHtml } from "./text";
+
+describe("encodeText", () => {
+  it("keeps the Unicode mark and Windows line endings the file had, and adds neither to a file without them", () => {
+    const b = (s: string) => new TextEncoder().encode(s);
+    expect(encodeText("नमूना\nx\n", b("\ufeffa\r\nb"))).toEqual(b("\ufeffनमूना\r\nx\r\n"));
+    expect(encodeText("a\r\nb", b("a\r\nb"))).toEqual(b("a\r\nb"));
+    expect(encodeText("a\nb", b("x\ny"))).toEqual(b("a\nb"));
+    expect(encodeText("hi", Uint8Array.from([0xff, 0xfe, 0x68, 0x00]))).toEqual(b("\ufeffhi"));
+  });
+});
 
 describe("decodeText", () => {
   it("reads UTF-8, Hindi included, and drops a BOM-free file as is", () => {

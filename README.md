@@ -21,7 +21,7 @@ No uploads, no accounts, no ads, no watermark.
 
 </div>
 
-> **Early version.** The tools are in Beta and may break. Keep your original files.
+> The tools are tested and stable. Viewing PowerPoint files and e-books is still in Beta. Keep your original files.
 
 ## Why Free Ground
 

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { allFiles, base64ToBytes, browseView, canBrowse, DOC_EXTS, DOC_TYPES, lastFolder, loadMode, rememberFolder, rememberSource, saveMode, scanCache, setScanCache, type BrowseMode, type Doc, type Listing } from "./allfiles";
+import { BackLink } from "./BackLink";
+import { useBackCloses } from "./nav";
 import { useDeleter } from "./useDeleter";
 import { formatSize } from "./format";
 import { giveFiles } from "./handoff";
@@ -28,6 +30,7 @@ export default function Browse() {
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const stopSelecting = () => { setSelecting(false); setSel(new Set()); };
+  useBackCloses(selecting, stopSelecting);
   const toggle = (path: string) => setSel((s) => { const n = new Set(s); if (n.has(path)) n.delete(path); else n.add(path); return n; });
   const pick = (m: BrowseMode) => { setMode(m); saveMode(m); setQuery(""); stopSelecting(); };
 
@@ -99,6 +102,7 @@ export default function Browse() {
   if (!granted) {
     return (
       <main>
+        <BackLink />
         <p className="display">Browse this phone.</p>
         <p className="sub">Find a document right here, without going to the file manager.</p>
         <ul className="promises">
@@ -152,6 +156,7 @@ export default function Browse() {
   if (mode === "docs") {
     return (
       <main>
+        <BackLink />
         <p className="display">Browse this phone.</p>
         {switcher}
         <input className="text" type="search" placeholder="Search documents" aria-label="Search documents" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -186,6 +191,7 @@ export default function Browse() {
 
   return (
     <main>
+      <BackLink />
       <p className="display">Browse this phone.</p>
       {switcher}
       <p className="muted" aria-live="polite">{list ? list.path.replace(/^\/storage\/emulated\/0/, "Phone storage") : "Loading…"}</p>

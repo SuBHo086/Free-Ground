@@ -8,7 +8,7 @@ import type { Editor } from "./useEditor";
 // mouse) to open the edit box with its text filled in. Positions are PDF points from the page's top-left.
 
 interface Geo { scale: number; ptW: number; ptH: number }
-const sameLine = (a: Word, b: Word) => Math.abs(a.base - b.base) < Math.max(2, a.size * 0.3);
+const sameLine = (a: Word, b: Word) => a.turn === b.turn && Math.abs(a.base - b.base) < Math.max(2, a.size * 0.3);
 const joinWords = (ws: Word[]) => ws.map((w) => w.text).join(" ");
 
 /** The box around words from..to. */
@@ -105,7 +105,7 @@ function WordEditBox({ editor, words, geo }: { editor: Editor; words: Word[]; ge
       const first = sel[0]!;
       const [x0, y0, x1, y1] = unionBox(sel);
       const id = editor.add({
-        t: "replace", page: e.page, x: x0, y: y0, w: x1 - x0, h: y1 - y0, base: first.base, text, original,
+        t: "replace", page: e.page, x: x0, y: y0, w: x1 - x0, h: y1 - y0, base: first.base, turn: first.turn, text, original,
         size: first.size, color: first.color, bg: first.bg, pic: sel.some((w) => w.pic), font: matchFont(first.font, first), bold: first.bold, italic: first.italic,
       });
       editor.select(id);

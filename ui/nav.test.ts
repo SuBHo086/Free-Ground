@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { canGoBack, keepFiles, keptFiles, onNavigate, resetNav } from "./nav";
+import { addLayer, canGoBack, closeTopLayer, keepFiles, keptFiles, onNavigate, resetNav } from "./nav";
 
 const f = (n: string) => new File([], n);
 describe("back navigation", () => {
@@ -30,6 +30,13 @@ describe("back navigation", () => {
     expect(keptFiles().map((x) => x.name)).toEqual(["doc.pdf"]);
     onNavigate(undefined, 0); // another page in the tool's place
     expect(keptFiles()).toEqual([]);
+  });
+  it("Back closes what is open on top of a page, newest first, then nothing is left to close", () => {
+    const shut: string[] = [];
+    const open = (n: string) => { const off = addLayer(() => { shut.push(n); off(); }); };
+    open("editing"); open("sheet");
+    expect([closeTopLayer(), closeTopLayer(), closeTopLayer()]).toEqual([true, true, false]);
+    expect(shut).toEqual(["sheet", "editing"]);
   });
   it("only the latest few pages keep files, so memory does not fill up", () => {
     keepFiles([f("0")]);

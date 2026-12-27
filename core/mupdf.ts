@@ -1,3 +1,4 @@
+import type { Turn } from "./edit-ops";
 import type * as MuPDF from "mupdf";
 
 // MuPDF: the heavy PDF engine (FREE_GROUND.md 9c), used for real text editing. About 4 MB, loaded only when needed,
@@ -23,7 +24,8 @@ export function loadMupdf(): Promise<typeof MuPDF> {
 export interface Word {
   text: string;
   box: [number, number, number, number]; // x0, y0, x1, y1
-  base: number; // where the letters sit (baseline), from the top
+  turn: Turn; // which way the word reads: 0 level, 90 downwards, 180 upside down, 270 upwards
+  base: number; // the line the letters sit on: from the top, or from the left when the word reads up or down
   size: number;
   color: string; // #rrggbb
   font: string; // the PDF's own font name
@@ -42,6 +44,13 @@ export function colorHex(c: number[]): string {
   return `#${hex(c[0] ?? 0)}${hex(c[1] ?? 0)}${hex(c[2] ?? 0)}`;
 }
 
+/** Which way letters run, or null when slanted (a slanted word's box covers its neighbours, so it cannot be changed safely). */
+function turnOf(dx: number, dy: number): Turn | null {
+  const [a, b] = [Math.abs(dx), Math.abs(dy)];
+  if (Math.min(a, b) > 0.2 * Math.max(a, b)) return null;
+  return a >= b ? (dx < 0 ? 180 : 0) : dy < 0 ? 270 : 90;
+}
+
 /** The words of one page, with where they are and how they look. Positions start at the page's visible top-left. */
 export function pageWords(page: MuPDF.Page): Word[] {
   const [ox, oy] = page.getBounds();
@@ -56,11 +65,12 @@ export function pageWords(page: MuPDF.Page): Word[] {
       beginLine: end,
       endLine: end,
       onChar(c, origin, font, size, quad, color) {
-        if (/\s/.test(c)) return end();
+        const turn = turnOf(quad[2] - quad[0], quad[3] - quad[1]);
+        if (/\s/.test(c) || turn === null) return end();
         const xs = [quad[0], quad[2], quad[4], quad[6]], ys = [quad[1], quad[3], quad[5], quad[7]];
         const b: Word["box"] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
         if (!cur) {
-          cur = { text: "", box: b, base: origin[1], size, color: colorHex(color as number[]), font: font.getName(), bold: font.isBold(), italic: font.isItalic(), serif: font.isSerif(), mono: font.isMono(), bg: "#ffffff", pic: false };
+          cur = { text: "", box: b, turn, base: origin[turn % 180 ? 0 : 1], size, color: colorHex(color as number[]), font: font.getName(), bold: font.isBold(), italic: font.isItalic(), serif: font.isSerif(), mono: font.isMono(), bg: "#ffffff", pic: false };
         }
         cur.text += c;
         cur.box = [Math.min(cur.box[0], b[0]), Math.min(cur.box[1], b[1]), Math.max(cur.box[2], b[2]), Math.max(cur.box[3], b[3])];
@@ -75,7 +85,7 @@ export function pageWords(page: MuPDF.Page): Word[] {
     w.pic = pics.some((r) => cx >= r[0]! && cx <= r[2]! && cy >= r[1]! && cy <= r[3]!);
   }
   if (words.length) paperColors(page, words);
-  if (ox || oy) for (const w of words) { w.box = [w.box[0] - ox, w.box[1] - oy, w.box[2] - ox, w.box[3] - oy]; w.base -= oy; }
+  if (ox || oy) for (const w of words) { w.box = [w.box[0] - ox, w.box[1] - oy, w.box[2] - ox, w.box[3] - oy]; w.base -= w.turn % 180 ? ox : oy; }
   return words;
 }
 
@@ -109,7 +119,7 @@ function paperColors(page: MuPDF.Page, words: Word[]) {
  * Takes the old words out of the file for good: each box gets a MuPDF redaction that removes only the text inside it
  * (pictures and lines stay). The box is trimmed a little so letters of the lines above and below are not caught.
  */
-export async function removeText(data: Uint8Array, boxes: { page: number; x: number; y: number; w: number; h: number }[]): Promise<Uint8Array> {
+export async function removeText(data: Uint8Array, boxes: { page: number; x: number; y: number; w: number; h: number; turn?: Turn }[]): Promise<Uint8Array> {
   const mupdf = await loadMupdf();
   const d = mupdf.Document.openDocument(data, "application/pdf");
   try {
@@ -120,9 +130,10 @@ export async function removeText(data: Uint8Array, boxes: { page: number; x: num
       try {
         const [ox, oy] = page.getBounds();
         for (const b of boxes.filter((b) => b.page === n)) {
-          const inset = b.h * 0.2;
+          const side = (b.turn ?? 0) % 180 !== 0; // the trim goes across the letters, never off the ends of the word
+          const ix = side ? b.w * 0.2 : 0.3, iy = side ? 0.3 : b.h * 0.2;
           const a = page.createAnnotation("Redact");
-          a.setRect([b.x + ox + 0.3, b.y + oy + inset, b.x + b.w + ox - 0.3, b.y + b.h + oy - inset]);
+          a.setRect([b.x + ox + ix, b.y + oy + iy, b.x + b.w + ox - ix, b.y + b.h + oy - iy]);
           a.destroy();
         }
         page.applyRedactions(false, mupdf.PDFPage.REDACT_IMAGE_NONE, mupdf.PDFPage.REDACT_LINE_ART_NONE, mupdf.PDFPage.REDACT_TEXT_REMOVE);

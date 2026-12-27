@@ -64,6 +64,9 @@ export const KIND_LABEL: Record<Kind, string> = {
   html: "Web page", code: "Code", text: "Text", zip: "ZIP archive", docx: "Word document", xlsx: "Excel sheet", epub: "E-book (EPUB)", pptx: "PowerPoint", unknown: "Unknown",
 };
 
+/** Kinds the reader shows only roughly (no slide design), or that were tried on too few real files to be called stable. */
+export const BETA_KINDS: Kind[] = ["pptx", "epub"];
+
 /** Kinds we can change and save in the viewer (plain text underneath). */
 export const EDITABLE: Kind[] = ["text", "markdown", "json", "csv", "code"];
 

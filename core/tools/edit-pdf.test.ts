@@ -1,4 +1,4 @@
-import { degrees, PDFDocument } from "@cantoo/pdf-lib";
+import { degrees, PDFDocument, rgb } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import { validateMarks, wrapText, type Mark } from "../edit-ops";
 import { SHAPES } from "../shapes";
@@ -102,6 +102,47 @@ describe("edit-pdf", () => {
     const words = read((await call(src, [rep]))[0]!.data).map((x) => x.text);
     expect(words).not.toContain("Sample");
     expect(words).toEqual(expect.arrayContaining(["Dear", "Delhi", "Team"]));
+  });
+  it("takes out the whole of a sideways word, writes the new one the same way, and leaves slanted text alone", async () => {
+    const mupdf = await loadMupdf();
+    const read = (bytes: Uint8Array) => {
+      const doc = mupdf.Document.openDocument(bytes, "application/pdf");
+      const page = doc.loadPage(0);
+      try { return pageWords(page); } finally { page.destroy(); doc.destroy(); }
+    };
+    for (const turn of [90, 180, 270] as const) {
+      const d = await PDFDocument.create();
+      d.addPage([400, 400]).drawText("Dear VISIBLE Team", { x: 200, y: 200, size: 12, rotate: degrees(-turn) });
+      const src = await d.save(), w = read(src)[1]!;
+      expect([w.text, w.turn]).toEqual(["VISIBLE", turn]);
+      const rep: Mark = { t: "replace", page: 1, x: w.box[0], y: w.box[1], w: w.box[2] - w.box[0], h: w.box[3] - w.box[1], base: w.base, turn: w.turn, text: "Delhi", original: "VISIBLE", size: 12, color: "#000000", bg: w.bg, font: "helvetica" };
+      const out = read((await call(src, [rep]))[0]!.data), fresh = out.find((x) => x.text === "Delhi")!;
+      expect(out.map((x) => x.text).sort()).toEqual(["Dear", "Delhi", "Team"]);
+      expect(fresh.turn).toBe(turn);
+      expect(fresh.base).toBeCloseTo(w.base, 0);
+    }
+    const s = await PDFDocument.create();
+    s.addPage([400, 400]).drawText("SLANTED", { x: 100, y: 100, size: 30, rotate: degrees(45) });
+    expect(read(await s.save())).toEqual([]);
+  });
+  it("shows text written on a form box, keeps what was filled in, and leaves the other boxes fillable", async () => {
+    const d = await PDFDocument.create();
+    const p = d.addPage([400, 400]), form = d.getForm();
+    for (const [name, y] of [["first", 300], ["second", 200]] as const) {
+      const box = form.createTextField(name);
+      box.setText(name.toUpperCase());
+      box.addToPage(p, { x: 50, y, width: 200, height: 30, backgroundColor: rgb(0, 1, 0) });
+    }
+    const src = await d.save();
+    const text: Mark = { t: "text", page: 1, x: 150, y: 75, w: 100, text: "HELLO", size: 12, color: "#000000", font: "helvetica" };
+    const [out] = await call(src, [text]);
+    const back = await PDFDocument.load(out!.data);
+    expect(back.getForm().getFields().map((f) => f.getName())).toEqual(["second"]);
+    expect(out!.note).toMatch(/no longer be filled/);
+    const doc = (await loadMupdf()).Document.openDocument(out!.data, "application/pdf"), page = doc.loadPage(0);
+    try { expect(pageWords(page).map((w) => w.text)).toEqual(expect.arrayContaining(["FIRST", "HELLO"])); } finally { page.destroy(); doc.destroy(); }
+    const clear = await call(src, [{ ...text, y: 350 }]);
+    expect((await PDFDocument.load(clear[0]!.data)).getForm().getFields()).toHaveLength(2);
   });
   it("draws every shape at its place, on straight and turned pages", async () => {
     const mupdf = await loadMupdf();

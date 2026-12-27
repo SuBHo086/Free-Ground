@@ -1,5 +1,5 @@
 import type { ToolRun } from "../types";
-import { loadPdf, optionText, pdfName } from "../pdfutil";
+import { loadPdf, optionText, pdfName, visibleBox } from "../pdfutil";
 
 // Each blank page copies the size and turn of the page next to it, so printing stays consistent.
 export const run: ToolRun = async (files, options) => {
@@ -8,7 +8,7 @@ export const run: ToolRun = async (files, options) => {
   const pages = doc.getPages();
   const blankLike = (i: number, at: number) => {
     const ref = pages[i]!;
-    const { width, height } = ref.getSize();
+    const { width, height } = visibleBox(ref);
     doc.insertPage(at, [width, height]).setRotation(ref.getRotation());
   };
 

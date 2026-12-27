@@ -1,6 +1,6 @@
 import { degrees } from "@cantoo/pdf-lib";
 import type { ToolRun } from "../types";
-import { loadPdf, lostNote, newPdf, optionText, pdfName } from "../pdfutil";
+import { loadPdf, lostNote, newPdf, optionText, pdfName, visibleBox } from "../pdfutil";
 
 const A4 = [595.28, 841.89] as const;
 const GAP = 12;
@@ -21,7 +21,8 @@ export const run: ToolRun = async (files, options, ctx) => {
     if (i > 0 && slot === 0) sheet = out.addPage([sw, sh]);
     ctx.onProgress?.((i + 1) / srcPages.length);
     if (!page.node.Contents()) continue; // a truly empty page: leave its cell empty
-    const e = await out.embedPage(page);
+    const b = visibleBox(page); // only what the reader sees: a cropped-away part must not come back
+    const e = await out.embedPage(page, { left: b.x, bottom: b.y, right: b.x + b.width, top: b.y + b.height });
     const r = (((page.getRotation().angle % 360) + 360) % 360);
     const sideways = r === 90 || r === 270;
     const vw = sideways ? e.height : e.width, vh = sideways ? e.width : e.height; // as the reader sees it

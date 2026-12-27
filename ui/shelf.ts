@@ -26,9 +26,12 @@ export const formatById = (id: string) => FORMATS.find((f) => f.id === id);
 // The reader is not a file-to-file tool, so it is not in the registry; it is offered on every format that it can open.
 export const READER: ToolMeta = {
   id: "reader", name: "Open & read files", description: "Open PDF, text, tables, JSON, pictures, ZIP and more. Then use any tool on the file.",
-  status: "beta", keywords: ["open", "read", "view", "viewer", "reader", "preview", "pdf", "json", "csv", "text", "markdown", "zip", "html", "txt", "code"], platforms: ["web"],
+  status: "stable", keywords: ["open", "read", "view", "viewer", "reader", "preview", "pdf", "json", "csv", "text", "markdown", "zip", "html", "txt", "code"], platforms: ["web"],
   accept: VIEW_EXTS, minFiles: 1, multiple: false,
 };
+
+/** The reader as shown on one format's page. E-books are still beta (see BETA_KINDS in viewer/kinds.ts). */
+export const readerFor = (f: Format): ToolMeta => (f.id === "ebook" ? { ...READER, status: "beta" } : READER);
 
 /** The tools that accept at least one of the format's file types (hidden tools never show). */
 export const toolsForFormat = (f: Format) => tools.filter((t) => !t.hidden && t.accept.some((e) => f.exts.includes(e)));

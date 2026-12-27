@@ -86,7 +86,7 @@ export function Home({ notFound }: { notFound: boolean }) {
               <a className="rowlink" href={readHref} onClick={() => giveFiles(dropped)}>
                 <span className="ticon" aria-hidden="true"><Icon name="read" /></span>
                 <span>
-                  <span className="card-title">Open &amp; read <span className="tag tag-beta">beta</span></span>
+                  <span className="card-title">Open &amp; read</span>
                   <span className="card-desc">Look at it here, on this device.</span>
                 </span>
                 <span className="chev" aria-hidden="true">›</span>
@@ -115,15 +115,14 @@ export function Home({ notFound }: { notFound: boolean }) {
 
       {searching ? (
         <>
-          {stable.length > 0 && (
-            <section aria-label="Tools"><h2>Tools</h2><div className="grid">{stable.map((t) => <ToolCard key={t.id} tool={t} />)}</div></section>
+          {(stable.length > 0 || showReader) && (
+            <section aria-label="Tools"><h2>Tools</h2><div className="grid">{showReader && <ToolCard tool={READER} href="#/open" />}{stable.map((t) => <ToolCard key={t.id} tool={t} />)}</div></section>
           )}
-          {(early.length > 0 || showReader) && (
+          {early.length > 0 && (
             <section aria-label="Early access tools">
               <h2>Early Access</h2>
               <p className="notice">{EARLY_NOTICE}</p>
               <div className="grid">
-                {showReader && <ToolCard tool={READER} href="#/open" />}
                 {early.map((t) => <ToolCard key={t.id} tool={t} />)}
               </div>
             </section>

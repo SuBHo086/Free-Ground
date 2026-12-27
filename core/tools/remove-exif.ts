@@ -28,6 +28,15 @@ export function readOrientation(seg: Uint8Array): number {
   return 1;
 }
 
+/** The orientation (1-8) of a whole JPEG file. */
+export function jpegOrientation(d: Uint8Array): number {
+  for (let i = 2; i + 4 <= d.length && d[i] === 0xff && d[i + 1] !== 0xda; i += 2 + u16(d, i + 2)) {
+    const o = d[i + 1] === 0xe1 ? readOrientation(d.subarray(i + 4, i + 2 + u16(d, i + 2))) : 1;
+    if (o !== 1) return o;
+  }
+  return 1;
+}
+
 /** A tiny EXIF block holding only the orientation. */
 const orientationBlock = (o: number) =>
   Uint8Array.from([0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, o, 0, 0, 0, 0, 0, 0]);

@@ -112,13 +112,22 @@ export function parseRangeGroups(spec: string, total: number): number[][] {
 
 export const parsePages = (spec: string, total: number): number[] => parseRangeGroups(spec, total).flat();
 
+/** The part of a page people see: the crop box where it overlaps the stored page (viewers do the same). What lies outside was cropped away. */
+export function visibleBox(page: PDFPage) {
+  const edges = (b: { x: number; y: number; width: number; height: number }) =>
+    [Math.min(b.x, b.x + b.width), Math.min(b.y, b.y + b.height), Math.max(b.x, b.x + b.width), Math.max(b.y, b.y + b.height)] as const;
+  const m = edges(page.getMediaBox()), c = edges(page.getCropBox());
+  const x = Math.max(m[0], c[0]), y = Math.max(m[1], c[1]), r = Math.min(m[2], c[2]), t = Math.min(m[3], c[3]);
+  return r > x && t > y ? { x, y, width: r - x, height: t - y } : { x: m[0], y: m[1], width: m[2] - m[0], height: m[3] - m[1] };
+}
+
 /**
  * The page as the reader SEES it. A page can be stored turned (/Rotate 90 etc.); drawing at raw coordinates would
  * put page numbers on the wrong edge, sideways. `at(vx, vy)` maps "x from the left, y from the bottom of what you see"
  * to the page's own coordinates; `rotate` is the turn text needs to look upright.
  */
 export function visualFrame(page: PDFPage) {
-  const { x, y, width: w, height: h } = page.getMediaBox();
+  const { x, y, width: w, height: h } = visibleBox(page);
   const r = (((page.getRotation().angle % 360) + 360) % 360) as 0 | 90 | 180 | 270;
   const sideways = r === 90 || r === 270;
   const at = (vx: number, vy: number) =>

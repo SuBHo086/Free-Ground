@@ -6,7 +6,7 @@ import { About } from "./About";
 import { ToolPage } from "./ToolPage";
 import { App as NativeApp } from "@capacitor/app";
 import { canBrowse } from "./allfiles";
-import { canGoBack, mayNavigate, numberPage, onNavigate, restoreScroll } from "./nav";
+import { canGoBack, closeTopLayer, mayNavigate, numberPage, onNavigate, restoreScroll } from "./nav";
 import { ToastHost } from "./toast";
 import { Footer } from "./Footer";
 import { FormatPage } from "./FormatPage";
@@ -110,6 +110,7 @@ export function App() {
     const h = NativeApp.addListener("backButton", () => {
       const open = document.querySelector<HTMLElement>(".dlg-back"); // a question box is open: Back closes it first
       if (open) return open.click();
+      if (closeTopLayer()) return; // Reading mode, editing, search or a sheet
       if (canGoBack()) history.back(); else void NativeApp.exitApp(); // from Home (or a fresh start) Back leaves the app
     });
     return () => void h.then((x) => x.remove());

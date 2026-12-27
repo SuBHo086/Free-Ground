@@ -10,6 +10,16 @@ export function decodeText(d: Uint8Array): string {
 }
 
 /**
+ * Edited text back into file bytes (UTF-8). The edit box drops the file's Windows line endings and its "this is Unicode"
+ * mark; both are put back, because Excel shows Hindi in a CSV as garbage without the mark.
+ */
+export function encodeText(text: string, was: Uint8Array): Uint8Array<ArrayBuffer> {
+  const mark = (was[0] === 0xef && was[1] === 0xbb && was[2] === 0xbf) || (was[0] === 0xff && was[1] === 0xfe) || (was[0] === 0xfe && was[1] === 0xff);
+  const lines = text.replace(/\r\n?/g, "\n");
+  return new TextEncoder().encode((mark ? "\ufeff" : "") + (decodeText(was).includes("\r\n") ? lines.replace(/\n/g, "\r\n") : lines));
+}
+
+/**
  * A web page file made safe to show. <link rel="preconnect"> and "dns-prefetch" contact a server even though our CSP blocks
  * every request, so a file could tell its author it was opened. Such tags become <bgsound>, a tag browsers ignore.
  * Done on the raw text, not a parsed copy: a tag can only start with these exact letters, so there is no way to disguise one.

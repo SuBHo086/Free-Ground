@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { outputName } from "../../core/naming";
 import { loadNaming } from "../prefs";
 import { canReplaceInPlace, NOT_SAVED, saveFile } from "../save";
-import { useLeaveGuard } from "../nav";
+import { useBackCloses, useLeaveGuard } from "../nav";
 import { addParaAfter, build, deletePara, openDocx, paraText, saveDocx, setParaText, setSpacing, type Block, type Para, type Run } from "./docx";
 import { colName, MAX_ROWS, openXlsx, saveXlsx, setCellValue, type SheetView, type Workbook } from "./xlsx";
 import { entries, mimeOf, parseXml } from "./zipfile";
@@ -143,6 +143,7 @@ function DocxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   }, [parts]);
   useEffect(() => { if (focusIdx >= 0) (document.querySelector(`.dx-t[data-idx="${focusIdx}"]`) as HTMLElement | null)?.focus(); }, [focusIdx, version]);
   useLeaveGuard(() => dirty.current);
+  useBackCloses(editing, () => setEditing(false));
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
     window.addEventListener("beforeunload", warn);
@@ -288,6 +289,7 @@ function XlsxView({ file, data, parts }: { file: File; data: Uint8Array; parts: 
   // after a cell is committed its input disappears; give the keyboard back to the grid
   useEffect(() => { if (typing === null && sel && document.activeElement === document.body) scroller.current?.focus({ preventScroll: true }); }, [typing, sel]);
   useLeaveGuard(() => dirty.current);
+  useBackCloses(editing, () => { setEditing(false); setTyping(null); });
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); };
     window.addEventListener("beforeunload", warn);

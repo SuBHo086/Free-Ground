@@ -4,12 +4,11 @@ import { DropZone } from "../DropZone";
 import { formatSize } from "../format";
 import { giveFiles, useHandedFiles, usePreset } from "../handoff";
 import { canBrowse, sourceOf } from "../allfiles";
-import { canGoBack, goBack, keepFiles, useKeepFiles, useLeaveGuard } from "../nav";
+import { canGoBack, goBack, keepFiles, useBackCloses, useKeepFiles, useLeaveGuard } from "../nav";
 import { BackLink } from "../BackLink";
 import { useDeleter } from "../useDeleter";
 import { useGestureZoom } from "./zoom";
 import { VIEW_EXTS } from "./kinds";
-import { EARLY_NOTICE } from "../Home";
 import { extOf, toolIcon, toolsFor } from "../looks";
 import { PageCanvas, type PageGeo } from "./PageCanvas";
 import { EditorContext, EditPage } from "./editor/EditPage";
@@ -114,6 +113,9 @@ export default function Viewer() {
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     }
   };
+  useBackCloses(reading, toggleReading);
+  useBackCloses(editor.active, () => void editor.exit());
+  useBackCloses(sheet !== null, () => setSheet(null));
   // Editing hides the app's top bar on phones, the same way.
   useEffect(() => {
     if (!editor.active) return;
@@ -278,6 +280,7 @@ export default function Viewer() {
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
 
   const closeSearch = () => { setSearchOpen(false); setQuery(""); };
+  useBackCloses(searchOpen, closeSearch);
   const hop = (d: 1 | -1) => matches.length && setCur((c) => (c + d + matches.length) % matches.length);
 
   const countAll = async () => {
@@ -304,7 +307,6 @@ export default function Viewer() {
           <h1>Open & read a PDF</h1>
         </div>
         <p className="lead">See every page, zoom in, and use any tool on it. The file stays on this device.</p>
-        <p className="notice" role="note"><span className="tag tag-beta">beta</span> {EARLY_NOTICE}</p>
         {file && !error ? (
           <p className="muted" aria-live="polite">Opening {file.name}…</p>
         ) : (
@@ -377,7 +379,6 @@ export default function Viewer() {
       <div className="pv-bar">
         <button className="icon" onClick={close} aria-label="Close this file" title="Close"><Icon name="close" size={18} /></button>
         <span className="pv-name" title={file.name}>{file.name}</span>
-        <span className="tag tag-beta" title={EARLY_NOTICE}>beta</span>
         <button className={"icon" + (searchOpen ? " on" : "")} onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))} aria-label="Find text in this PDF (Ctrl+F)" aria-pressed={searchOpen} title="Find text (Ctrl+F)"><SearchIcon /></button>
         <span className="pv-zoom">
           <button className="icon" onClick={() => step(-1)} aria-label="Zoom out" disabled={zoom <= ZOOMS[0]!}><Icon name="minus" size={18} /></button>

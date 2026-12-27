@@ -14,11 +14,16 @@ interface Box { id?: string; page: number; x: number; y: number; w: number }
 export type TextMark = Box & { t: "text"; text: string; size: number; color: string; font: FontFamily; bold?: boolean; italic?: boolean };
 export type CoverMark = Box & { t: "cover"; h: number; color: string };
 export type HighlightMark = Box & { t: "highlight"; h: number; color: string };
+/** Which way changed words read, clockwise: 0 level, 90 downwards, 180 upside down, 270 upwards. */
+export type Turn = 0 | 90 | 180 | 270;
 /**
  * Words changed in place: the old words' box (x, y, w, h) is cleared and the new text is written on the old baseline
- * ("base", from the top) in the closest font. "bg" is the paper colour used to clear it.
+ * ("base", from the top; from the left when they read up or down) in the closest font. "bg" is the paper colour used to clear it.
  */
-export type ReplaceMark = Box & { t: "replace"; h: number; base: number; text: string; original: string; size: number; color: string; bg: string; pic?: boolean; font: FontFamily; bold?: boolean; italic?: boolean };
+export type ReplaceMark = Box & { t: "replace"; h: number; base: number; text: string; original: string; size: number; color: string; bg: string; pic?: boolean; turn?: Turn; font: FontFamily; bold?: boolean; italic?: boolean };
+/** Where the first new letter starts. */
+export const startOf = (m: ReplaceMark) =>
+  m.turn === 90 ? { x: m.base, y: m.y } : m.turn === 270 ? { x: m.base, y: m.y + m.h } : { x: m.turn === 180 ? m.x + m.w : m.x, y: m.base };
 /** A shape or pen stroke. "fill" is "" when blank. "pts" (line, arrow, pen) are x, y pairs as parts of the box, 0 to 1. */
 export type ShapeMark = Box & ShapeStyle & { t: "shape"; h: number; pts?: number[] };
 export type Mark = TextMark | CoverMark | HighlightMark | ReplaceMark | ShapeMark;
@@ -49,6 +54,7 @@ export function validateMarks(raw: unknown, pageCount: number): Mark[] {
       if (!num(m.size, 1, 300) || !num(m.h, 0.1, 20000) || !num(m.base, -20000, 20000)) throw bad("text size");
       if (typeof m.bg !== "string" || !/^#[0-9a-f]{6}$/i.test(m.bg)) throw bad("colour");
       if (m.pic !== undefined && typeof m.pic !== "boolean") throw bad("picture flag");
+      if (m.turn !== undefined && ![0, 90, 180, 270].includes(m.turn as number)) throw bad("direction");
       if (typeof m.font !== "string" || !fontInfo(m.font)) throw bad("font");
     } else if (m.t === "text") {
       if (typeof m.text !== "string" || m.text.length > 5000) throw bad("text is too long");
